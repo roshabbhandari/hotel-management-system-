@@ -313,12 +313,7 @@ def place_order_view(request):
 
     if not cart:
         messages.error(request, "Your order is empty.")
-        resp = redirect(f"/order/?table={table_num}")
-    if request.session.get("customer_email"):
-        request.session.set_expiry(60 * 60 * 24 * 365)
-        resp.set_cookie("hms_customer_email", request.session["customer_email"], max_age=60 * 60 * 24 * 365, samesite="Lax")
-        resp.set_cookie("hms_customer_name", request.session.get("customer_name", "Guest"), max_age=60 * 60 * 24 * 365, samesite="Lax")
-    return resp
+        return redirect(f"/order/?table={table_num}")
 
     subtotal = 0.0
     with transaction.atomic():
