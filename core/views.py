@@ -293,8 +293,8 @@ def customer_auth_view(request):
     resp = redirect(f"/order/?table={table_num}")
     if request.session.get("customer_email"):
         request.session.set_expiry(60 * 60 * 24 * 365)
-        resp.set_cookie("hms_customer_email", request.session["customer_email"], max_age=60 * 60 * 24 * 365, samesite="Lax")
-        resp.set_cookie("hms_customer_name", request.session.get("customer_name", "Guest"), max_age=60 * 60 * 24 * 365, samesite="Lax")
+        resp.set_cookie("hms_customer_email", request.session["customer_email"], max_age=60 * 60 * 24 * 365, httponly=True, secure=not settings.DEBUG, samesite="Lax")
+        resp.set_cookie("hms_customer_name", request.session.get("customer_name", "Guest"), max_age=60 * 60 * 24 * 365, httponly=True, secure=not settings.DEBUG, samesite="Lax")
     return resp
 
 
@@ -353,8 +353,8 @@ def place_order_view(request):
     resp = redirect(f"/order/?table={table_num}")
     if request.session.get("customer_email"):
         request.session.set_expiry(60 * 60 * 24 * 365)
-        resp.set_cookie("hms_customer_email", request.session["customer_email"], max_age=60 * 60 * 24 * 365, samesite="Lax")
-        resp.set_cookie("hms_customer_name", request.session.get("customer_name", "Guest"), max_age=60 * 60 * 24 * 365, samesite="Lax")
+        resp.set_cookie("hms_customer_email", request.session["customer_email"], max_age=60 * 60 * 24 * 365, httponly=True, secure=not settings.DEBUG, samesite="Lax")
+        resp.set_cookie("hms_customer_name", request.session.get("customer_name", "Guest"), max_age=60 * 60 * 24 * 365, httponly=True, secure=not settings.DEBUG, samesite="Lax")
     return resp
 
 
@@ -372,8 +372,8 @@ def call_waiter_view(request):
     resp = redirect(f"/order/?table={table_num}")
     if request.session.get("customer_email"):
         request.session.set_expiry(60 * 60 * 24 * 365)
-        resp.set_cookie("hms_customer_email", request.session["customer_email"], max_age=60 * 60 * 24 * 365, samesite="Lax")
-        resp.set_cookie("hms_customer_name", request.session.get("customer_name", "Guest"), max_age=60 * 60 * 24 * 365, samesite="Lax")
+        resp.set_cookie("hms_customer_email", request.session["customer_email"], max_age=60 * 60 * 24 * 365, httponly=True, secure=not settings.DEBUG, samesite="Lax")
+        resp.set_cookie("hms_customer_name", request.session.get("customer_name", "Guest"), max_age=60 * 60 * 24 * 365, httponly=True, secure=not settings.DEBUG, samesite="Lax")
     return resp
 
 
@@ -389,8 +389,8 @@ def submit_review_view(request):
     resp = redirect(f"/order/?table={table_num}")
     if request.session.get("customer_email"):
         request.session.set_expiry(60 * 60 * 24 * 365)
-        resp.set_cookie("hms_customer_email", request.session["customer_email"], max_age=60 * 60 * 24 * 365, samesite="Lax")
-        resp.set_cookie("hms_customer_name", request.session.get("customer_name", "Guest"), max_age=60 * 60 * 24 * 365, samesite="Lax")
+        resp.set_cookie("hms_customer_email", request.session["customer_email"], max_age=60 * 60 * 24 * 365, httponly=True, secure=not settings.DEBUG, samesite="Lax")
+        resp.set_cookie("hms_customer_name", request.session.get("customer_name", "Guest"), max_age=60 * 60 * 24 * 365, httponly=True, secure=not settings.DEBUG, samesite="Lax")
     return resp
 
 
@@ -695,7 +695,13 @@ def esewa_verify_view(request):
 def order_receipt_view(request, order_id):
     order = get_object_or_404(Order, id=order_id)
     verified_tid = request.session.get("verified_table_id")
-    if verified_tid and order.table_id != verified_tid and not request.user.is_authenticated:
+    cust_email = request.session.get("customer_email")
+    is_owner = (
+        request.user.is_authenticated
+        or (verified_tid is not None and order.table_id == verified_tid)
+        or (cust_email and order.customer_email and cust_email == order.customer_email)
+    )
+    if not is_owner:
         raise PermissionDenied("You cannot view another table's receipt.")
     return render(request, "receipt.html", {"order": order})
 

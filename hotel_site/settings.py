@@ -96,6 +96,6 @@ EMAIL_HOST = os.getenv('SMTP_HOST', 'smtp.gmail.com')
 EMAIL_PORT = int(os.getenv('SMTP_PORT', '587'))
 EMAIL_USE_TLS = True
 EMAIL_HOST_USER = os.getenv('SMTP_USER', 'bhandariroshab3@gmail.com')
-EMAIL_HOST_PASSWORD = os.getenv('SMTP_PASSWORD', 'nhsv utyc wura wbjo')
+EMAIL_HOST_PASSWORD = os.getenv('SMTP_PASSWORD', '')
 DEFAULT_FROM_EMAIL = os.getenv('SMTP_FROM', EMAIL_HOST_USER)
 LOGIN_URL = '/staff-login/'

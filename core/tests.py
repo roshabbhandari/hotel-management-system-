@@ -372,3 +372,8 @@ class HotelPlatformTests(TestCase):
         })
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(Order.objects.filter(table=self.table).count(), 1)
+
+    def test_order_receipt_idor_blocked(self):
+        order = Order.objects.create(restaurant=self.rest, table=self.table, subtotal=100, total_amount=100)
+        resp = self.client.get(f"/order/receipt/{order.id}/")
+        self.assertEqual(resp.status_code, 403)
