@@ -267,7 +267,12 @@ def customer_auth_view(request):
     email = request.POST.get("email", "").strip().lower()
     password = request.POST.get("password", "")
     name = request.POST.get("name", "").strip()
+    phone = request.POST.get("phone", "").strip()
     table_num = request.POST.get("table_number", "1")
+
+    if request.session.get("otp_verified_email") != email:
+        messages.error(request, "Please verify your email with the 6-digit OTP first.")
+        return redirect(f"/order/?table={table_num}")
 
     if mode == "register":
         if CustomerAccount.objects.filter(email=email).exists():
@@ -276,6 +281,7 @@ def customer_auth_view(request):
             cust = CustomerAccount.objects.create(
                 name=name or "Guest",
                 email=email,
+                phone=phone,
                 password_hash=make_password(password),
             )
             request.session["customer_email"] = cust.email
@@ -709,12 +715,28 @@ def order_receipt_view(request, order_id):
 def staff_login_view(request):
     ensure_seed()
     if request.method == "POST":
+        admin_email = request.POST.get("admin_email", "").strip().lower()
+        if admin_email:
+            if admin_email != "roshabbhandari1334@gmail.com":
+                messages.error(request, "Admin login is restricted to roshabbhandari1334@gmail.com.")
+                return render(request, "staff_login.html")
+            if request.session.get("otp_verified_email") != admin_email:
+                messages.error(request, "Please verify the 6-digit OTP sent to roshabbhandari1334@gmail.com first.")
+                return render(request, "staff_login.html")
+            admin_user = User.objects.filter(username="admin").first() or User.objects.filter(is_superuser=True).first()
+            if admin_user:
+                login(request, admin_user)
+                return redirect(request.GET.get("next", "/admin-panel/"))
         user = authenticate(
             request,
             username=request.POST.get("username"),
             password=request.POST.get("password"),
         )
         if user:
+            profile = getattr(user, "staff_profile", None)
+            if profile and not profile.is_approved:
+                messages.error(request, "Your staff account is pending Admin approval.")
+                return render(request, "staff_login.html")
             login(request, user)
             return redirect(request.GET.get("next", "/admin-panel/"))
         messages.error(request, "Invalid username or password.")

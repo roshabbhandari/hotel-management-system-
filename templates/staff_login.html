@@ -20,23 +20,24 @@
 
   <div class="mt-6 pt-5 border-t border-white/10">
     <div class="flex items-center justify-between mb-3">
-      <span class="text-xs font-semibold uppercase tracking-wider text-white/60">Email OTP Verification</span>
+      <span class="text-xs font-semibold uppercase tracking-wider text-white/60">Admin OTP Login</span>
       <span id="otp-badge" class="hidden text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Verified</span>
     </div>
-    <div class="space-y-3">
+    <form method="post" class="space-y-3">
+      {% csrf_token %}
       <div class="flex gap-2">
-        <input id="otp-email" type="email" placeholder="you@example.com" class="flex-1 bg-[#121110] border border-white/10 focus:border-[#E85D2A] rounded-xl px-3.5 py-2.5 text-sm outline-none transition-colors" />
-        <button id="send-otp-btn" type="button" onclick="sendOtp()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 active:scale-[0.98] text-xs font-semibold whitespace-nowrap transition-all disabled:opacity-50 disabled:cursor-not-allowed">Send Code</button>
+        <input id="otp-email" name="admin_email" type="email" value="roshabbhandari1334@gmail.com" readonly class="flex-1 bg-[#121110] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white/80 outline-none" />
+        <button id="send-otp-btn" type="button" onclick="sendOtp()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 active:scale-[0.98] text-xs font-semibold whitespace-nowrap transition-all disabled:opacity-50 disabled:cursor-not-allowed">Send OTP</button>
       </div>
       <div id="otp-verify-row" class="hidden space-y-2.5 transition-all">
         <div class="flex gap-2">
           <input id="otp-code" type="text" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="••••••" class="flex-1 bg-[#121110] border border-white/10 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-center text-base font-mono tracking-[0.35em] outline-none transition-colors" />
           <button id="verify-otp-btn" type="button" onclick="verifyOtp()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-xs font-semibold whitespace-nowrap transition-all disabled:opacity-50">Verify</button>
         </div>
-        <p class="text-[11px] text-white/45">Enter the 6-digit code sent to your email. Expires in 10 minutes.</p>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-[#E85D2A] font-semibold text-xs">Login as Admin</button>
       </div>
       <div id="otp-status" class="hidden text-xs px-3 py-2 rounded-lg border"></div>
-    </div>
+    </form>
   </div>
   </div>
 </div>

@@ -39,8 +39,9 @@
       {% csrf_token %}
       <input type="hidden" name="table_number" value="{{ table.table_number }}" />
       <input type="hidden" name="mode" id="authModeInput" value="register" />
-      <div id="authNameWrap">
+      <div id="authNameWrap" class="space-y-2.5">
         <input name="name" placeholder="Full name" class="w-full bg-[#FAF8F5] border border-[#E7E1D5] focus:border-[#E85D2A] rounded-xl px-3 py-2.5 text-xs outline-none transition" />
+        <input name="phone" type="tel" placeholder="Phone number" class="w-full bg-[#FAF8F5] border border-[#E7E1D5] focus:border-[#E85D2A] rounded-xl px-3 py-2.5 text-xs outline-none transition" />
       </div>
       <input type="email" id="authEmail" name="email" placeholder="Email address" required class="w-full bg-[#FAF8F5] border border-[#E7E1D5] focus:border-[#E85D2A] rounded-xl px-3 py-2.5 text-xs outline-none transition" />
       <div class="relative">

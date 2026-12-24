@@ -20,6 +20,7 @@ class Restaurant(models.Model):
 class StaffProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="staff_profile")
     restaurant = models.ForeignKey(Restaurant, on_delete=models.CASCADE, related_name="staff_members")
+    is_approved = models.BooleanField(default=True)
 
     def __str__(self):
         return f"{self.user.username} -> {self.restaurant.slug}"
@@ -71,6 +72,7 @@ class MenuItem(models.Model):
 class CustomerAccount(models.Model):
     name = models.CharField(max_length=120)
     email = models.EmailField(unique=True)
+    phone = models.CharField(max_length=30, blank=True, default="")
     password_hash = models.CharField(max_length=255)
     loyalty_points = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(default=timezone.now)
