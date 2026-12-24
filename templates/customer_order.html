@@ -73,7 +73,7 @@
           <p class="text-sm font-semibold mt-0.5">₹{{ item.price }}</p>
         </div>
       </div>
-      <button type="button" onclick="addItem({{ item.id }}, '{{ item.name|escapejs }}', {{ item.price }})" class="w-9 h-9 rounded-full bg-[#E85D2A] text-white font-bold shrink-0">+</button>
+      <button type="button" onclick="openDishModal({{ item.id }}, '{{ item.name|escapejs }}', {{ item.price }})" class="w-9 h-9 rounded-full bg-[#E85D2A] text-white font-bold shrink-0 hover:opacity-90 active:scale-95 transition">+</button>
     </div>
     {% endfor %}
   </div>
@@ -85,8 +85,62 @@
     <div id="cartSummary" class="text-xs space-y-1"></div>
     <input name="special_instructions" placeholder="Special instructions (optional)" class="w-full bg-[#FAF8F5] rounded-xl px-3 py-2 text-xs" />
     <input name="coupon_code" placeholder="Promo code (e.g. ZAIKA10 or WELCOME20)" class="w-full bg-[#FAF8F5] rounded-xl px-3 py-2 text-xs uppercase" />
-    <button type="submit" class="w-full py-3 rounded-xl bg-[#181615] text-white text-sm font-semibold">Place Order</button>
+    <div class="flex gap-2">
+      <button type="button" onclick="openBillModal()" class="flex-1 py-3 rounded-xl bg-[#FAF8F5] border border-[#E7E1D5] text-[#181615] text-sm font-semibold hover:bg-[#F3EFE6] transition">Preview Bill</button>
+      <button type="submit" class="flex-1 py-3 rounded-xl bg-[#181615] text-white text-sm font-semibold hover:opacity-90 transition">Place Order</button>
+    </div>
   </form>
+
+  <!-- Dish Customization Modal -->
+  <div id="dishModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-2xl p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 id="modalDishName" class="text-base font-bold text-[#181615]"></h3>
+          <p id="modalDishPrice" class="text-xs text-[#6E685F]"></p>
+        </div>
+        <button type="button" onclick="closeDishModal()" class="w-8 h-8 rounded-full bg-[#FAF8F5] text-sm font-bold">✕</button>
+      </div>
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-wider text-[#6E685F] mb-2">Size</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-size="Regular" data-extra="0" onclick="selectSize(this)" class="size-btn py-2 rounded-xl border text-xs font-semibold border-[#E85D2A] bg-[#E85D2A]/10 text-[#E85D2A]">Regular</button>
+          <button type="button" data-size="Large" data-extra="50" onclick="selectSize(this)" class="size-btn py-2 rounded-xl border text-xs font-semibold border-[#E7E1D5] text-[#181615]">Large (+₹50)</button>
+        </div>
+      </div>
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-wider text-[#6E685F] mb-2">Spice Level</p>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-spice="Mild" onclick="selectSpice(this)" class="spice-btn py-2 rounded-xl border text-xs font-semibold border-[#E7E1D5] text-[#181615]">Mild</button>
+          <button type="button" data-spice="Medium" onclick="selectSpice(this)" class="spice-btn py-2 rounded-xl border text-xs font-semibold border-[#E85D2A] bg-[#E85D2A]/10 text-[#E85D2A]">Medium</button>
+          <button type="button" data-spice="Spicy" onclick="selectSpice(this)" class="spice-btn py-2 rounded-xl border text-xs font-semibold border-[#E7E1D5] text-[#181615]">Spicy</button>
+        </div>
+      </div>
+      <button type="button" onclick="confirmAddDish()" class="w-full py-3 rounded-xl bg-[#E85D2A] text-white text-sm font-semibold">Add to Cart</button>
+    </div>
+  </div>
+
+  <!-- Bill Preview Modal -->
+  <div id="billModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-2xl p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between border-b border-[#E7E1D5] pb-3">
+        <div>
+          <h3 class="text-base font-bold text-[#181615]">Bill Summary</h3>
+          <p class="text-xs text-[#6E685F]">Table {{ table.table_number }}</p>
+        </div>
+        <button type="button" onclick="closeBillModal()" class="w-8 h-8 rounded-full bg-[#FAF8F5] text-sm font-bold">✕</button>
+      </div>
+      <div id="billItems" class="space-y-2 text-xs max-h-60 overflow-y-auto"></div>
+      <div class="border-t border-[#E7E1D5] pt-3 flex items-center justify-between font-bold text-sm">
+        <span>Grand Total</span>
+        <span id="billTotal" class="text-[#E85D2A]">₹0</span>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" onclick="closeBillModal()" class="flex-1 py-2.5 rounded-xl bg-[#FAF8F5] text-xs font-semibold">Back</button>
+        <button type="button" onclick="document.getElementById('orderForm').requestSubmit()" class="flex-1 py-2.5 rounded-xl bg-[#181615] text-white text-xs font-semibold">Confirm &amp; Order</button>
+      </div>
+    </div>
+  </div>
 
   {% if orders %}
   <section class="space-y-3 mb-6">
@@ -174,16 +228,76 @@ const cart = (() => {
 function saveCart() {
   try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch {}
 }
-function addItem(id, name, price) {
-  if (!cart[id]) cart[id] = { id, name, price, qty: 0 };
-  cart[id].qty += 1;
+let pendingDish = null;
+let selectedSize = 'Regular';
+let selectedExtra = 0;
+let selectedSpice = 'Medium';
+
+function openDishModal(id, name, price) {
+  pendingDish = { id, name, price };
+  selectedSize = 'Regular';
+  selectedExtra = 0;
+  selectedSpice = 'Medium';
+  document.getElementById('modalDishName').textContent = name;
+  document.getElementById('modalDishPrice').textContent = `Base price: ₹${price}`;
+  document.querySelectorAll('.size-btn').forEach(b => {
+    const active = b.dataset.size === 'Regular';
+    b.className = 'size-btn py-2 rounded-xl border text-xs font-semibold ' + (active ? 'border-[#E85D2A] bg-[#E85D2A]/10 text-[#E85D2A]' : 'border-[#E7E1D5] text-[#181615]');
+  });
+  document.querySelectorAll('.spice-btn').forEach(b => {
+    const active = b.dataset.spice === 'Medium';
+    b.className = 'spice-btn py-2 rounded-xl border text-xs font-semibold ' + (active ? 'border-[#E85D2A] bg-[#E85D2A]/10 text-[#E85D2A]' : 'border-[#E7E1D5] text-[#181615]');
+  });
+  document.getElementById('dishModal').classList.remove('hidden');
+}
+function closeDishModal() {
+  document.getElementById('dishModal').classList.add('hidden');
+}
+function selectSize(btn) {
+  selectedSize = btn.dataset.size;
+  selectedExtra = parseInt(btn.dataset.extra || '0', 10);
+  document.querySelectorAll('.size-btn').forEach(b => {
+    const active = b === btn;
+    b.className = 'size-btn py-2 rounded-xl border text-xs font-semibold ' + (active ? 'border-[#E85D2A] bg-[#E85D2A]/10 text-[#E85D2A]' : 'border-[#E7E1D5] text-[#181615]');
+  });
+}
+function selectSpice(btn) {
+  selectedSpice = btn.dataset.spice;
+  document.querySelectorAll('.spice-btn').forEach(b => {
+    const active = b === btn;
+    b.className = 'spice-btn py-2 rounded-xl border text-xs font-semibold ' + (active ? 'border-[#E85D2A] bg-[#E85D2A]/10 text-[#E85D2A]' : 'border-[#E7E1D5] text-[#181615]');
+  });
+}
+function confirmAddDish() {
+  if (!pendingDish) return;
+  const finalName = `${pendingDish.name} (${selectedSize} · ${selectedSpice})`;
+  const finalPrice = pendingDish.price + selectedExtra;
+  const key = `${pendingDish.id}_${selectedSize}_${selectedSpice}`;
+  if (!cart[key]) cart[key] = { id: pendingDish.id, key, name: finalName, price: finalPrice, qty: 0 };
+  cart[key].qty += 1;
   saveCart();
   renderCart();
+  closeDishModal();
 }
-function updateQty(id, delta) {
-  if (!cart[id]) return;
-  cart[id].qty += delta;
-  if (cart[id].qty <= 0) delete cart[id];
+function openBillModal() {
+  const entries = Object.values(cart);
+  let total = 0;
+  document.getElementById('billItems').innerHTML = entries.map(e => {
+    const sub = e.qty * e.price;
+    total += sub;
+    return `<div class="flex justify-between gap-2"><span>${e.qty}× ${e.name}</span><span class="font-semibold shrink-0">₹${sub}</span></div>`;
+  }).join('');
+  document.getElementById('billTotal').textContent = `₹${total}`;
+  document.getElementById('billModal').classList.remove('hidden');
+}
+function closeBillModal() {
+  document.getElementById('billModal').classList.add('hidden');
+}
+
+function updateQty(key, delta) {
+  if (!cart[key]) return;
+  cart[key].qty += delta;
+  if (cart[key].qty <= 0) delete cart[key];
   saveCart();
   renderCart();
 }
@@ -206,9 +320,9 @@ function renderCart() {
     return `<div class="flex items-center justify-between gap-2 py-1 border-b border-white/5">
       <span class="truncate">${e.name} <span class="text-white/50">₹${sub}</span></span>
       <div class="flex items-center gap-1.5 shrink-0">
-        <button type="button" onclick="updateQty(${e.id}, -1)" class="w-6 h-6 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold">−</button>
+        <button type="button" onclick="updateQty('${e.key || e.id}', -1)" class="w-6 h-6 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold">−</button>
         <span class="w-5 text-center font-semibold">${e.qty}</span>
-        <button type="button" onclick="updateQty(${e.id}, 1)" class="w-6 h-6 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold">+</button>
+        <button type="button" onclick="updateQty('${e.key || e.id}', 1)" class="w-6 h-6 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold">+</button>
       </div>
     </div>`;
   }).join('') + `<div class="flex items-center justify-between pt-2 font-bold text-sm text-[#E85D2A]"><span>Total</span><span>₹${total}</span></div>`;
