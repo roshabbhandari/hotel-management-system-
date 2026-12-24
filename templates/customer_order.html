@@ -116,7 +116,10 @@
           <button type="button" data-spice="Spicy" onclick="selectSpice(this)" class="spice-btn py-2 rounded-xl border text-xs font-semibold border-[#E7E1D5] text-[#181615]">Spicy</button>
         </div>
       </div>
-      <button type="button" onclick="confirmAddDish()" class="w-full py-3 rounded-xl bg-[#E85D2A] text-white text-sm font-semibold">Add to Cart</button>
+      <div class="flex gap-2">
+        <button type="button" onclick="confirmAddDish(false)" class="flex-1 py-3 rounded-xl bg-[#FAF8F5] border border-[#E7E1D5] text-[#181615] text-sm font-semibold hover:bg-[#F3EFE6] transition">Add to Cart</button>
+        <button type="button" onclick="confirmAddDish(true)" class="flex-1 py-3 rounded-xl bg-[#E85D2A] text-white text-sm font-semibold hover:opacity-90 transition">Buy &amp; View Bill</button>
+      </div>
     </div>
   </div>
 
@@ -268,7 +271,7 @@ function selectSpice(btn) {
     b.className = 'spice-btn py-2 rounded-xl border text-xs font-semibold ' + (active ? 'border-[#E85D2A] bg-[#E85D2A]/10 text-[#E85D2A]' : 'border-[#E7E1D5] text-[#181615]');
   });
 }
-function confirmAddDish() {
+function confirmAddDish(openBillAfter = false) {
   if (!pendingDish) return;
   const finalName = `${pendingDish.name} (${selectedSize} · ${selectedSpice})`;
   const finalPrice = pendingDish.price + selectedExtra;
@@ -278,6 +281,7 @@ function confirmAddDish() {
   saveCart();
   renderCart();
   closeDishModal();
+  if (openBillAfter) openBillModal();
 }
 function openBillModal() {
   const entries = Object.values(cart);
