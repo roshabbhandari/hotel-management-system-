@@ -331,3 +331,44 @@ class HotelPlatformTests(TestCase):
         })
         self.client.post("/", {"name": "Raj", "restaurant_name": "Taj", "email": "raj@taj.in"})
         self.assertEqual(len(mail.outbox), 3)
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        EMAIL_HOST_USER="billing@hotel.local",
+        EMAIL_HOST_PASSWORD="test-password",
+    )
+    def test_otp_send_and_verify_flow(self):
+        from django.core import mail
+        from .models import EmailOTP
+        # Invalid email
+        bad = self.client.post("/api/otp/send/", {"email": "not-an-email"})
+        self.assertEqual(bad.status_code, 400)
+
+        # Valid send
+        ok = self.client.post("/api/otp/send/", {"email": "staff@hotel.local", "purpose": "staff_verify"})
+        self.assertEqual(ok.status_code, 200)
+        self.assertTrue(ok.json()["ok"])
+        self.assertEqual(len(mail.outbox), 1)
+
+        # Cooldown rate limit
+        limited = self.client.post("/api/otp/send/", {"email": "staff@hotel.local", "purpose": "staff_verify"})
+        self.assertEqual(limited.status_code, 429)
+
+        # Wrong code
+        wrong = self.client.post("/api/otp/verify/", {"email": "staff@hotel.local", "code": "000000", "purpose": "staff_verify"})
+        self.assertEqual(wrong.status_code, 400)
+
+        # Correct code
+        otp = EmailOTP.objects.get(email="staff@hotel.local", is_used=False)
+        good = self.client.post("/api/otp/verify/", {"email": "staff@hotel.local", "code": otp.code, "purpose": "staff_verify"})
+        self.assertEqual(good.status_code, 200)
+        self.assertTrue(good.json()["verified"])
+
+    def test_place_order_non_empty_cart(self):
+        import json
+        resp = self.client.post("/place-order/", {
+            "table_number": str(self.table.table_number),
+            "cart_json": json.dumps([{"id": self.item.id, "qty": 2}]),
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(Order.objects.filter(table=self.table).count(), 1)
