@@ -24,23 +24,54 @@
   {% endif %}
 
   {% if not customer_email %}
-  <div class="mb-5 rounded-2xl bg-white border border-[#E7E1D5] p-4 space-y-3">
-    <p class="text-sm font-semibold">Create an account or sign in</p>
-    <p class="text-xs text-[#6E685F]">We’ll email your itemized bill after payment.</p>
+  <div class="mb-5 rounded-2xl bg-white border border-[#E7E1D5] p-4 space-y-3 shadow-xs">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-sm font-bold text-[#181615]">Guest Account</p>
+        <p class="text-xs text-[#6E685F]">Save your email once for automatic bill receipts.</p>
+      </div>
+      <div class="flex bg-[#FAF8F5] p-0.5 rounded-xl border border-[#E7E1D5] text-xs font-semibold">
+        <button type="button" id="tabRegister" onclick="switchAuthTab('register')" class="px-3 py-1.5 rounded-lg bg-[#E85D2A] text-white transition">Sign Up</button>
+        <button type="button" id="tabLogin" onclick="switchAuthTab('login')" class="px-3 py-1.5 rounded-lg text-[#6E685F] transition">Sign In</button>
+      </div>
+    </div>
     <form method="post" action="/customer-auth/" class="space-y-2.5">
       {% csrf_token %}
       <input type="hidden" name="table_number" value="{{ table.table_number }}" />
-      <input name="name" placeholder="Your name (for new account)" class="w-full bg-[#FAF8F5] border border-[#E7E1D5] rounded-xl px-3 py-2 text-xs" />
-      <input type="email" name="email" placeholder="Email address" required class="w-full bg-[#FAF8F5] border border-[#E7E1D5] rounded-xl px-3 py-2 text-xs" />
-      <input type="password" name="password" placeholder="Password" required class="w-full bg-[#FAF8F5] border border-[#E7E1D5] rounded-xl px-3 py-2 text-xs" />
-      <div class="flex gap-2">
-        <button name="mode" value="register" class="flex-1 py-2 rounded-xl bg-[#E85D2A] text-white text-xs font-semibold">Create Account</button>
-        <button name="mode" value="login" class="flex-1 py-2 rounded-xl bg-[#EFECE5] text-[#181615] text-xs font-semibold">Sign In</button>
+      <input type="hidden" name="mode" id="authModeInput" value="register" />
+      <div id="authNameWrap">
+        <input name="name" placeholder="Full name" class="w-full bg-[#FAF8F5] border border-[#E7E1D5] focus:border-[#E85D2A] rounded-xl px-3 py-2.5 text-xs outline-none transition" />
       </div>
+      <input type="email" name="email" placeholder="Email address" required class="w-full bg-[#FAF8F5] border border-[#E7E1D5] focus:border-[#E85D2A] rounded-xl px-3 py-2.5 text-xs outline-none transition" />
+      <div class="relative">
+        <input id="authPassword" type="password" name="password" placeholder="Password" required class="w-full bg-[#FAF8F5] border border-[#E7E1D5] focus:border-[#E85D2A] rounded-xl px-3 py-2.5 pr-12 text-xs outline-none transition" />
+        <button type="button" onclick="toggleAuthPass()" id="togglePassBtn" class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-[#6E685F]">Show</button>
+      </div>
+      <button type="submit" id="authSubmitBtn" class="w-full py-2.5 rounded-xl bg-[#E85D2A] text-white text-xs font-semibold hover:opacity-90 transition">Create Account</button>
     </form>
   </div>
+  <script>
+  function switchAuthTab(mode) {
+    document.getElementById('authModeInput').value = mode;
+    const isReg = mode === 'register';
+    document.getElementById('authNameWrap').classList.toggle('hidden', !isReg);
+    document.getElementById('authSubmitBtn').textContent = isReg ? 'Create Account' : 'Sign In';
+    document.getElementById('tabRegister').className = 'px-3 py-1.5 rounded-lg transition ' + (isReg ? 'bg-[#E85D2A] text-white' : 'text-[#6E685F]');
+    document.getElementById('tabLogin').className = 'px-3 py-1.5 rounded-lg transition ' + (!isReg ? 'bg-[#E85D2A] text-white' : 'text-[#6E685F]');
+  }
+  function toggleAuthPass() {
+    const inp = document.getElementById('authPassword');
+    const btn = document.getElementById('togglePassBtn');
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    btn.textContent = show ? 'Hide' : 'Show';
+  }
+  </script>
   {% else %}
-    <p class="text-xs text-[#6E685F] mb-4">Signed in as <span class="font-semibold text-[#181615]">{{ customer_name }}</span> ({{ customer_email }})</p>
+    <div class="mb-4 flex items-center justify-between bg-white border border-[#E7E1D5] rounded-xl px-3.5 py-2.5 text-xs">
+      <span class="text-[#6E685F]">Signed in as <span class="font-semibold text-[#181615]">{{ customer_name }}</span> ({{ customer_email }})</span>
+      <span class="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">Bill emails active ✓</span>
+    </div>
   {% endif %}
 
   <p class="text-base font-semibold mb-3">What would you like to eat today?</p>
