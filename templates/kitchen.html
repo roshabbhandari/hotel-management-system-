@@ -19,7 +19,11 @@
     <div class="rounded-2xl p-5 border {% if o.status == 'PENDING' %}bg-[#1D1511] border-[#E85D2A]{% else %}bg-[#181614] border-white/10{% endif %} space-y-4">
       <div class="flex items-center justify-between">
         <span class="text-lg font-bold">Table {{ o.table.table_number }} <span class="text-xs text-white/50">#{{ o.id }}</span></span>
-        <span class="text-xs font-mono text-white/70 kds-timer" data-created="{{ o.created_at|date:'c' }}">00:00</span>
+        {% if o.status == 'SERVED' or o.status == 'COMPLETED' %}
+          <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">Served</span>
+        {% else %}
+          <span class="text-xs font-mono text-white/70 kds-timer" data-created="{{ o.created_at|date:'c' }}">00:00</span>
+        {% endif %}
       </div>
       <div class="space-y-1 text-sm">
         {% for item in o.items.all %}
