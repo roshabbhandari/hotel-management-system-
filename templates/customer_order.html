@@ -73,7 +73,7 @@
           <p class="text-sm font-semibold mt-0.5">₹{{ item.price }}</p>
         </div>
       </div>
-      <button type="button" onclick="openDishModal({{ item.id }}, '{{ item.name|escapejs }}', {{ item.price }})" class="w-9 h-9 rounded-full bg-[#E85D2A] text-white font-bold shrink-0 hover:opacity-90 active:scale-95 transition">+</button>
+      <button type="button" onclick="addItem({{ item.id }}, '{{ item.name|escapejs }}', {{ item.price }})" class="w-9 h-9 rounded-full bg-[#E85D2A] text-white font-bold shrink-0 hover:opacity-90 active:scale-95 transition">+</button>
     </div>
     {% endfor %}
   </div>
@@ -231,7 +231,12 @@ const cart = (() => {
 function saveCart() {
   try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch {}
 }
-let pendingDish = null;
+function addItem(id, name, price) {
+  if (!cart[id]) cart[id] = { id, key: String(id), name, price, qty: 0 };
+  cart[id].qty += 1;
+  saveCart();
+  renderCart();
+}
 let selectedSize = 'Regular';
 let selectedExtra = 0;
 let selectedSpice = 'Medium';
