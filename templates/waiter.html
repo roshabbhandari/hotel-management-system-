@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Waiter Dashboard — Hotel Management System{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto p-6 space-y-6">
+  <header class="flex items-center justify-between pb-4 border-b border-white/10">
+    <div>
+      <h1 class="text-xl font-bold">Waiter Dashboard</h1>
+      <p class="text-xs text-white/55">Service requests, table occupancy & reviews</p>
+    </div>
+    <a href="/staff-logout/" class="px-3.5 py-2 rounded-xl border border-white/10 text-xs font-semibold">Sign out</a>
+  </header>
+
+  {% if service_requests %}
+  <div class="bg-[#E85D2A]/15 border border-[#E85D2A] rounded-2xl p-4 space-y-2">
+    <p class="text-sm font-semibold">Active Service Requests</p>
+    <div class="flex flex-wrap gap-2">
+      {% for r in service_requests %}
+      <form method="post" action="/waiter/resolve/{{ r.id }}/">
+        {% csrf_token %}
+        <button class="px-3.5 py-2 rounded-xl bg-[#E85D2A] text-xs font-semibold">Resolve Table {{ r.table.table_number }} ({{ r.request_type }})</button>
+      </form>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if ready_orders %}
+  <div class="bg-[#16A34A]/15 border border-[#16A34A] rounded-2xl p-4 space-y-2">
+    <p class="text-sm font-semibold text-[#4ADE80]">Ready to Serve</p>
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+      {% for o in ready_orders %}
+      <div class="rounded-xl bg-[#121110] p-3 border border-white/10 text-xs space-y-1">
+        <div class="font-bold">Table {{ o.table.table_number }} · Order #{{ o.id }}</div>
+        {% for i in o.items.all %}<div>{{ i.quantity }}× {{ i.item_name }}</div>{% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if pending_payments %}
+  <div class="bg-white/5 border border-white/15 rounded-2xl p-4 space-y-2">
+    <p class="text-sm font-semibold">Pending Payment Confirmations</p>
+    <div class="flex flex-wrap gap-2">
+      {% for o in pending_payments %}
+      <form method="post" action="/confirm-payment/{{ o.id }}/">
+        {% csrf_token %}
+        <button class="px-3.5 py-2 rounded-xl bg-[#E85D2A] text-xs font-semibold">Confirm Paid: Table {{ o.table.table_number }} (₹{{ o.total_amount }})</button>
+      </form>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <section class="rounded-2xl bg-[#181614] border border-white/10 p-5">
+      <h2 class="text-xs font-semibold uppercase tracking-wider text-white/60 mb-4">Tables</h2>
+      <div class="grid grid-cols-3 gap-3">
+        {% for t in tables %}
+        <div class="rounded-xl p-3 border border-white/10 text-center">
+          <div class="font-bold">T{{ t.table_number }}</div>
+          <div class="text-[11px] text-white/55">{{ t.status }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    <section class="rounded-2xl bg-[#181614] border border-white/10 p-5">
+      <h2 class="text-xs font-semibold uppercase tracking-wider text-white/60 mb-4">Customer Reviews</h2>
+      <div class="space-y-2.5">
+        {% for rv in reviews %}
+        <div class="rounded-xl bg-[#121110] p-3 border border-white/5">
+          <div class="text-xs font-semibold text-[#E85D2A]">Table {{ rv.table_number }} · {{ rv.rating }}/5</div>
+          <p class="text-xs text-white/85 mt-1">{{ rv.comment }}</p>
+        </div>
+        {% empty %}
+        <p class="text-xs text-white/50">No reviews yet.</p>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+</div>
+<script>setTimeout(() => window.location.reload(), 5000);</script>
+{% endblock %}

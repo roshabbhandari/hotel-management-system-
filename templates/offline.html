@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Offline — Hotel Management System{% endblock %}
+{% block body_class %}bg-[#FAF8F5] text-[#181615] antialiased{% endblock %}
+{% block content %}
+<div class="min-h-screen flex items-center justify-center p-6 text-center">
+  <div class="max-w-sm space-y-4">
+    <h1 class="text-2xl font-bold">You’re offline</h1>
+    <p class="text-sm text-[#6E685F]">
+      Please check your internet connection to view the live menu, place orders, or process payments.
+    </p>
+    <button onclick="location.reload()" class="px-5 py-3 rounded-xl bg-[#E85D2A] text-white text-sm font-semibold">
+      Try again
+    </button>
+  </div>
+</div>
+{% endblock %}

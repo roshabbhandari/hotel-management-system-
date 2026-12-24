@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Staff Sign In — Hotel Management System{% endblock %}
+{% block content %}
+<div class="min-h-screen flex items-center justify-center p-6">
+  <div class="w-full max-w-sm rounded-2xl bg-[#181614] border border-white/10 p-6">
+  <form method="post" class="space-y-4">
+    {% csrf_token %}
+    <div>
+      <h1 class="text-xl font-bold">Staff Sign In</h1>
+      <p class="text-xs text-white/55 mt-1">Default: admin / admin123</p>
+    </div>
+    {% if messages %}
+      {% for m in messages %}
+        <p class="text-xs text-[#E85D2A]">{{ m }}</p>
+      {% endfor %}
+    {% endif %}
+    <input name="username" placeholder="Username" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm outline-none" />
+    <input type="password" name="password" placeholder="Password" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm outline-none" />
+    <button type="submit" class="w-full py-3 rounded-xl bg-[#E85D2A] font-semibold text-sm">Sign In</button>
+  </form>
+
+  <div class="mt-6 pt-5 border-t border-white/10">
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-xs font-semibold uppercase tracking-wider text-white/60">Email OTP Verification</span>
+      <span id="otp-badge" class="hidden text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Verified</span>
+    </div>
+    <div class="space-y-3">
+      <div class="flex gap-2">
+        <input id="otp-email" type="email" placeholder="you@example.com" class="flex-1 bg-[#121110] border border-white/10 focus:border-[#E85D2A] rounded-xl px-3.5 py-2.5 text-sm outline-none transition-colors" />
+        <button id="send-otp-btn" type="button" onclick="sendOtp()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 active:scale-[0.98] text-xs font-semibold whitespace-nowrap transition-all disabled:opacity-50 disabled:cursor-not-allowed">Send Code</button>
+      </div>
+      <div id="otp-verify-row" class="hidden space-y-2.5 transition-all">
+        <div class="flex gap-2">
+          <input id="otp-code" type="text" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="••••••" class="flex-1 bg-[#121110] border border-white/10 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-center text-base font-mono tracking-[0.35em] outline-none transition-colors" />
+          <button id="verify-otp-btn" type="button" onclick="verifyOtp()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-xs font-semibold whitespace-nowrap transition-all disabled:opacity-50">Verify</button>
+        </div>
+        <p class="text-[11px] text-white/45">Enter the 6-digit code sent to your email. Expires in 10 minutes.</p>
+      </div>
+      <div id="otp-status" class="hidden text-xs px-3 py-2 rounded-lg border"></div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<script>
+let otpCooldownTimer = null;
+function getCsrfToken() {
+  const input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+  return input ? input.value : '';
+}
+function showOtpStatus(msg, isError) {
+  const el = document.getElementById('otp-status');
+  el.textContent = msg;
+  el.className = isError
+    ? 'text-xs px-3 py-2 rounded-lg border bg-red-500/10 border-red-500/25 text-red-300'
+    : 'text-xs px-3 py-2 rounded-lg border bg-emerald-500/10 border-emerald-500/25 text-emerald-300';
+}
+function startCooldown(seconds) {
+  const btn = document.getElementById('send-otp-btn');
+  let remaining = seconds;
+  if (otpCooldownTimer) clearInterval(otpCooldownTimer);
+  btn.disabled = true;
+  btn.textContent = `Resend (${remaining}s)`;
+  otpCooldownTimer = setInterval(() => {
+    remaining -= 1;
+    if (remaining <= 0) {
+      clearInterval(otpCooldownTimer);
+      btn.disabled = false;
+      btn.textContent = 'Resend Code';
+    } else {
+      btn.textContent = `Resend (${remaining}s)`;
+    }
+  }, 1000);
+}
+async function sendOtp() {
+  const email = document.getElementById('otp-email').value.trim();
+  const btn = document.getElementById('send-otp-btn');
+  if (!email) { showOtpStatus('Please enter an email address.', true); return; }
+  btn.disabled = true;
+  btn.textContent = 'Sending...';
+  try {
+    const res = await fetch('/api/otp/send/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+      body: JSON.stringify({ email, purpose: 'staff_verify' })
+    });
+    const data = await res.json();
+    if (res.ok && data.ok) {
+      document.getElementById('otp-verify-row').classList.remove('hidden');
+      document.getElementById('otp-code').focus();
+      showOtpStatus(data.message || 'Verification code sent!', false);
+      startCooldown(30);
+    } else {
+      showOtpStatus(data.error || 'Failed to send code.', true);
+      btn.disabled = false;
+      btn.textContent = 'Send Code';
+    }
+  } catch (e) {
+    showOtpStatus('Network error while sending code.', true);
+    btn.disabled = false;
+    btn.textContent = 'Send Code';
+  }
+}
+async function verifyOtp() {
+  const email = document.getElementById('otp-email').value.trim();
+  const code = document.getElementById('otp-code').value.trim();
+  const btn = document.getElementById('verify-otp-btn');
+  if (!code || code.length < 6) { showOtpStatus('Please enter the 6-digit code.', true); return; }
+  btn.disabled = true;
+  btn.textContent = 'Checking...';
+  try {
+    const res = await fetch('/api/otp/verify/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+      body: JSON.stringify({ email, code, purpose: 'staff_verify' })
+    });
+    const data = await res.json();
+    if (res.ok && data.ok) {
+      document.getElementById('otp-badge').classList.remove('hidden');
+      showOtpStatus(data.message || 'Email verified!', false);
+    } else {
+      showOtpStatus(data.error || 'Invalid code.', true);
+    }
+  } catch (e) {
+    showOtpStatus('Network error while verifying code.', true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Verify';
+  }
+}
+</script>
+{% endblock %}

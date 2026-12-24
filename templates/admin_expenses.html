@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Expenses — {{ restaurant.name }}{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto p-6 space-y-6">
+  <header class="flex items-center justify-between pb-4 border-b border-white/10">
+    <div>
+      <h1 class="text-xl font-bold">Operating Expenses</h1>
+      <p class="text-xs text-white/55">{{ restaurant.name }} · Total: ₹{{ total_expenses }}</p>
+    </div>
+    <a href="/admin-panel/" class="px-3.5 py-2 rounded-xl bg-white/10 text-xs font-semibold">Back to Admin</a>
+  </header>
+  <form method="post" class="rounded-2xl bg-[#181614] border border-white/10 p-5 flex flex-wrap gap-3">
+    {% csrf_token %}
+    <input name="title" placeholder="Expense (e.g. Vegetables, Gas)" required class="flex-1 bg-[#121110] border border-white/10 rounded-xl px-3.5 py-2 text-sm" />
+    <input type="number" step="0.01" min="1" name="amount" placeholder="Amount (₹)" required class="w-36 bg-[#121110] border border-white/10 rounded-xl px-3.5 py-2 text-sm" />
+    <button type="submit" class="px-4 py-2 rounded-xl bg-[#E85D2A] text-sm font-semibold">Add Expense</button>
+  </form>
+  <div class="divide-y divide-white/10 border-y border-white/10">
+    {% for e in expenses %}
+    <div class="py-3 flex justify-between text-sm">
+      <span>{{ e.title }}</span>
+      <span class="font-semibold">₹{{ e.amount }}</span>
+    </div>
+    {% empty %}
+    <p class="py-4 text-xs text-white/50">No expenses recorded yet.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

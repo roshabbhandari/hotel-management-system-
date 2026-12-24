@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Receipt #{{ order.id }} — {{ order.restaurant.name }}{% endblock %}
+{% block body_class %}bg-white text-[#181615] p-6{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto border border-gray-200 rounded-2xl p-6 space-y-4">
+  <div class="flex items-start justify-between">
+    <div>
+      <h1 class="text-xl font-bold">{{ order.restaurant.name }}</h1>
+      <p class="text-xs text-gray-500">{{ order.restaurant.location }}</p>
+    </div>
+    <button onclick="window.print()" class="print:hidden px-3 py-1.5 rounded-lg bg-[#181615] text-white text-xs font-semibold">Print</button>
+  </div>
+  <div class="text-xs text-gray-600 border-y border-dashed py-3 space-y-1">
+    <div>Order #{{ order.id }} · Table {{ order.table.table_number }}</div>
+    <div>Customer: {{ order.customer_name }} ({{ order.customer_email|default:"Guest" }})</div>
+    <div>Payment: {{ order.payment_status }} {{ order.payment_method }}</div>
+  </div>
+  <div class="space-y-2 text-sm">
+    {% for item in order.items.all %}
+    <div class="flex justify-between">
+      <span>{{ item.quantity }}× {{ item.item_name }}</span>
+      <span>₹{{ item.unit_price|floatformat:2 }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="border-t border-dashed pt-3 text-xs space-y-1">
+    <div class="flex justify-between"><span>Subtotal</span><span>₹{{ order.subtotal|floatformat:2 }}</span></div>
+    <div class="flex justify-between"><span>Tax</span><span>₹{{ order.tax_amount|floatformat:2 }}</span></div>
+    <div class="flex justify-between"><span>Service Charge</span><span>₹{{ order.service_charge|floatformat:2 }}</span></div>
+    <div class="flex justify-between text-base font-bold pt-2"><span>Total</span><span>₹{{ order.total_amount|floatformat:2 }}</span></div>
+  </div>
+</div>
+{% endblock %}

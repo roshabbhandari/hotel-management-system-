@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Kitchen Display — Hotel Management System{% endblock %}
+{% block content %}
+<div class="max-w-7xl mx-auto p-6">
+  <header class="flex items-center justify-between pb-5 mb-6 border-b border-white/10">
+    <div>
+      <h1 class="text-xl font-bold">Kitchen Display</h1>
+      <p class="text-xs text-white/55">Hotel Management System · Live Orders</p>
+    </div>
+    <div class="flex gap-2">
+      <button type="button" id="muteBtn" onclick="toggleSound()" class="px-3.5 py-2 rounded-xl bg-white/10 text-xs font-semibold">Sound: On</button>
+      <a href="/kitchen/" class="px-3.5 py-2 rounded-xl bg-white/10 text-xs font-semibold">Refresh</a>
+      <a href="/staff-logout/" class="px-3.5 py-2 rounded-xl border border-white/10 text-xs font-semibold">Sign out</a>
+    </div>
+  </header>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    {% for o in orders %}
+    <div class="rounded-2xl p-5 border {% if o.status == 'PENDING' %}bg-[#1D1511] border-[#E85D2A]{% else %}bg-[#181614] border-white/10{% endif %} space-y-4">
+      <div class="flex items-center justify-between">
+        <span class="text-lg font-bold">Table {{ o.table.table_number }} <span class="text-xs text-white/50">#{{ o.id }}</span></span>
+        <span class="text-xs font-mono text-white/70 kds-timer" data-created="{{ o.created_at|date:'c' }}">00:00</span>
+      </div>
+      <div class="space-y-1 text-sm">
+        {% for item in o.items.all %}
+          <div><span class="text-[#E85D2A] font-semibold">{{ item.quantity }}×</span> {{ item.item_name }}</div>
+        {% endfor %}
+      </div>
+      {% if o.special_instructions %}
+        <p class="text-xs text-amber-200 bg-amber-500/10 px-3 py-2 rounded-xl">Note: {{ o.special_instructions }}</p>
+      {% endif %}
+      <form method="post" action="/kitchen/order/{{ o.id }}/" class="flex gap-2">
+        {% csrf_token %}
+        {% if o.status == 'PENDING' %}
+          <button name="status" value="ACCEPTED" class="flex-1 py-2.5 rounded-xl bg-[#E85D2A] text-xs font-semibold">Accept</button>
+          <button name="status" value="REJECTED" class="px-3 py-2.5 rounded-xl bg-white/10 text-xs font-semibold">Reject</button>
+        {% elif o.status == 'ACCEPTED' %}
+          <button name="status" value="PREPARING" class="w-full py-2.5 rounded-xl bg-[#E85D2A] text-xs font-semibold">Start preparing</button>
+        {% elif o.status == 'PREPARING' %}
+          <button name="status" value="READY" class="w-full py-2.5 rounded-xl bg-[#16A34A] text-xs font-semibold">Mark ready</button>
+        {% elif o.status == 'READY' %}
+          <button name="status" value="SERVED" class="w-full py-2.5 rounded-xl bg-white/15 text-xs font-semibold">Mark served</button>
+        {% endif %}
+      </form>
+    </div>
+    {% empty %}
+    <p class="text-sm text-white/50">No active orders right now.</p>
+    {% endfor %}
+  </div>
+</div>
+<script>
+let soundEnabled = true;
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  document.getElementById('muteBtn').textContent = soundEnabled ? 'Sound: On' : 'Muted';
+}
+function playChime() {
+  if (!soundEnabled) return;
+  try {
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    osc.frequency.value = 660;
+    osc.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.2);
+  } catch {}
+}
+function updateTimers() {
+  const now = Date.now();
+  document.querySelectorAll('.kds-timer').forEach(el => {
+    const diff = Math.max(0, Math.floor((now - new Date(el.dataset.created).getTime()) / 1000));
+    const m = String(Math.floor(diff / 60)).padStart(2, '0');
+    const s = String(diff % 60).padStart(2, '0');
+    el.textContent = diff >= 600 ? `${m}:${s} URGENT` : `${m}:${s}`;
+    if (diff >= 600) el.classList.add('text-red-400', 'font-bold');
+  });
+}
+setInterval(updateTimers, 1000);
+updateTimers();
+
+(function connectWS() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const ws = new WebSocket(`${proto}://${location.host}/ws/restaurant/{{ restaurant.slug|default:"zaika-indore" }}/`);
+  ws.onmessage = () => { playChime(); setTimeout(() => location.reload(), 300); };
+  ws.onclose = () => setTimeout(connectWS, 3000);
+})();
+</script>
+{% endblock %}

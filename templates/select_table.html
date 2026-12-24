@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Select Your Table — {{ restaurant.name }}{% endblock %}
+{% block body_class %}bg-[#FAF8F5] text-[#181615] antialiased{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto min-h-screen px-5 py-8 space-y-6">
+  <header>
+    <h1 class="text-2xl font-bold tracking-tight">{{ restaurant.name }}</h1>
+    <p class="text-xs text-[#6E685F] mt-0.5">{{ restaurant.location }}</p>
+  </header>
+
+  {% if messages %}
+    {% for m in messages %}
+      <div class="bg-[#181615] text-white text-xs font-medium px-4 py-3 rounded-xl">{{ m }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <div class="space-y-2">
+    <h2 class="text-base font-semibold">Where are you seated?</h2>
+    <p class="text-xs text-[#6E685F]">Select your table number below to open the menu.</p>
+  </div>
+
+  <input id="tableSearch" oninput="filterTables()" placeholder="Search table number..." class="w-full bg-[#EFECE5] rounded-xl px-3.5 py-2.5 text-sm outline-none" />
+
+  <div class="grid grid-cols-2 gap-3" id="tableGrid">
+    {% for t in tables %}
+    <a href="/r/{{ restaurant.slug }}/order/?table={{ t.table_number }}" class="table-card rounded-2xl bg-white border border-[#E7E1D5] p-4 hover:border-[#E85D2A] transition flex flex-col gap-1" data-num="{{ t.table_number }}">
+      <span class="text-base font-bold">Table {{ t.table_number|stringformat:"02d" }}</span>
+      <span class="text-xs text-[#6E685F]">{{ t.status }}</span>
+    </a>
+    {% empty %}
+    <p class="col-span-2 text-sm text-[#6E685F]">No active tables available right now.</p>
+    {% endfor %}
+  </div>
+</div>
+
+<script>
+function filterTables() {
+  const q = (document.getElementById('tableSearch').value || '').trim();
+  document.querySelectorAll('.table-card').forEach(el => {
+    el.style.display = !q || el.dataset.num.includes(q) ? 'flex' : 'none';
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Reserve a Table — {{ restaurant.name }}{% endblock %}
+{% block body_class %}bg-[#FAF8F5] text-[#181615] antialiased{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto px-5 py-10 space-y-6">
+  <header>
+    <h1 class="text-2xl font-bold">{{ restaurant.name }}</h1>
+    <p class="text-xs text-[#6E685F]">Reserve a table · {{ restaurant.location }}</p>
+  </header>
+  {% if messages %}
+    {% for m in messages %}<div class="bg-[#181615] text-white text-xs px-4 py-3 rounded-xl">{{ m }}</div>{% endfor %}
+  {% endif %}
+  <form method="post" class="bg-white rounded-2xl border border-[#E7E1D5] p-5 space-y-3">
+    {% csrf_token %}
+    <input name="guest_name" placeholder="Your name" required class="w-full bg-[#FAF8F5] border border-[#E7E1D5] rounded-xl px-3.5 py-2.5 text-sm" />
+    <input type="email" name="guest_email" placeholder="Email address" required class="w-full bg-[#FAF8F5] border border-[#E7E1D5] rounded-xl px-3.5 py-2.5 text-sm" />
+    <input type="number" min="1" max="20" name="party_size" value="2" placeholder="Party size" required class="w-full bg-[#FAF8F5] border border-[#E7E1D5] rounded-xl px-3.5 py-2.5 text-sm" />
+    <input name="reserved_for" placeholder="Date & time (e.g. Tonight 8:00 PM)" required class="w-full bg-[#FAF8F5] border border-[#E7E1D5] rounded-xl px-3.5 py-2.5 text-sm" />
+    <button type="submit" class="w-full py-3 rounded-xl bg-[#E85D2A] text-white text-sm font-semibold">Request Reservation</button>
+  </form>
+</div>
+{% endblock %}

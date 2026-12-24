@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Hotel Management System — QR Ordering & Management{% endblock %}
+{% block body_class %}bg-[#FAF8F5] text-[#181615] antialiased{% endblock %}
+{% block content %}
+<div class="max-w-5xl mx-auto px-6 py-8 space-y-16">
+  <header class="flex items-center justify-between">
+    <span class="text-2xl font-bold tracking-tight">Hotel Management System</span>
+    <div class="flex items-center gap-3 text-sm font-semibold">
+      <a href="/staff-login/" class="text-[#6E685F] hover:text-[#181615]">Staff Sign In</a>
+      <a href="/register-restaurant/" class="px-4 py-2 rounded-xl bg-[#181615] text-white">Get Started</a>
+    </div>
+  </header>
+
+  {% if messages %}
+    {% for m in messages %}
+      <div class="bg-[#181615] text-white text-sm px-4 py-3 rounded-xl">{{ m }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <section class="py-8 max-w-2xl space-y-5">
+    <div class="hms-float inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#EFECE5] text-xs font-semibold text-[#6E685F]">
+      <svg class="w-4 h-4 text-[#E85D2A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 17h18M5 17a7 7 0 0 1 14 0M12 10V7M9 7h6" />
+      </svg>
+      <span>Dine-In · QR Ordering · Kitchen Display</span>
+    </div>
+    <h1 class="text-4xl sm:text-5xl font-bold tracking-tight leading-tight">
+      Table QR ordering, kitchen display &amp; analytics in one place.
+    </h1>
+    <p class="text-base text-[#6E685F]">
+      Guests scan a table QR code to browse your menu, place orders, call a waiter, and pay. Orders appear live on your Kitchen Display and Earnings Dashboard.
+    </p>
+    <div class="flex flex-wrap gap-3 pt-2">
+      <a href="/expo/reset/" class="px-5 py-3 rounded-xl bg-[#E85D2A] text-white text-sm font-semibold">Try Live Expo Demo</a>
+      <a href="/register-restaurant/" class="px-5 py-3 rounded-xl bg-[#EFECE5] text-[#181615] text-sm font-semibold">Onboard Your Restaurant</a>
+    </div>
+  </section>
+
+  <section class="grid grid-cols-1 md:grid-cols-3 gap-6 border-y border-[#E7E1D5] py-10">
+    <div>
+      <h2 class="font-bold text-base">1. Scan &amp; Order</h2>
+      <p class="text-sm text-[#6E685F] mt-1">Unique QR codes per table open your branded menu with Veg/Non-Veg filters and promo codes.</p>
+    </div>
+    <div>
+      <h2 class="font-bold text-base">2. Live Kitchen &amp; Waiter</h2>
+      <p class="text-sm text-[#6E685F] mt-1">WebSocket-powered Kitchen Display with timers, plus instant waiter service requests.</p>
+    </div>
+    <div>
+      <h2 class="font-bold text-base">3. Earnings &amp; Multi-Restaurant</h2>
+      <p class="text-sm text-[#6E685F] mt-1">Track daily, weekly, and monthly revenue with isolated data for every restaurant.</p>
+    </div>
+  </section>
+
+  <section class="max-w-lg bg-white rounded-2xl border border-[#E7E1D5] p-6 space-y-4">
+    <h2 class="text-lg font-bold">Request a Commercial Demo</h2>
+    <form method="post" class="space-y-3">
+      {% csrf_token %}
+      <input name="name" placeholder="Your name" required class="w-full bg-[#FAF8F5] border border-[#E7E1D5] rounded-xl px-3.5 py-2.5 text-sm" />
+      <input name="restaurant_name" placeholder="Restaurant name" required class="w-full bg-[#FAF8F5] border border-[#E7E1D5] rounded-xl px-3.5 py-2.5 text-sm" />
+      <input type="email" name="email" placeholder="Email address" required class="w-full bg-[#FAF8F5] border border-[#E7E1D5] rounded-xl px-3.5 py-2.5 text-sm" />
+      <input name="phone" placeholder="Phone (optional)" class="w-full bg-[#FAF8F5] border border-[#E7E1D5] rounded-xl px-3.5 py-2.5 text-sm" />
+      <textarea name="message" rows="2" placeholder="Tell us about your restaurant..." class="w-full bg-[#FAF8F5] border border-[#E7E1D5] rounded-xl px-3.5 py-2.5 text-sm"></textarea>
+      <button type="submit" class="w-full py-3 rounded-xl bg-[#181615] text-white text-sm font-semibold">Send Inquiry</button>
+    </form>
+  </section>
+
+  <footer class="pt-6 border-t border-[#E7E1D5] flex flex-wrap gap-6 text-xs text-[#6E685F]">
+    <a href="/about/" class="hover:text-[#181615]">About</a>
+    <a href="/privacy/" class="hover:text-[#181615]">Privacy Policy</a>
+    <a href="/terms/" class="hover:text-[#181615]">Terms of Service</a>
+    <a href="/r/zaika-indore/reserve/" class="hover:text-[#181615]">Reserve a Table</a>
+  </footer>
+</div>
+{% endblock %}

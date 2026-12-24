@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Print Table QR Codes — {{ restaurant.name }}{% endblock %}
+{% block body_class %}bg-white text-[#181615] p-8{% endblock %}
+{% block content %}
+<div class="max-w-5xl mx-auto">
+  <div class="flex items-center justify-between mb-6 print:hidden">
+    <h1 class="text-xl font-bold">{{ restaurant.name }} — Table QR Codes</h1>
+    <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-[#181615] text-white text-sm font-semibold">Print Sheet</button>
+  </div>
+  <div class="grid grid-cols-3 gap-6">
+    {% for q in qr_list %}
+    <div class="border border-gray-300 rounded-2xl p-5 flex flex-col items-center text-center gap-2">
+      <p class="text-xs uppercase tracking-widest text-gray-500">{{ restaurant.name }}</p>
+      <p class="text-lg font-bold">Table {{ q.table_number }}</p>
+      <img src="data:image/png;base64,{{ q.qr_b64 }}" alt="Table {{ q.table_number }}" class="w-36 h-36" />
+      <p class="text-xs text-gray-600">Scan to order &amp; pay</p>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

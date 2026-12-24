@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ status_code }} — {{ title }} | Hotel Management System{% endblock %}
+{% block body_class %}bg-[#FAF8F5] text-[#181615] antialiased{% endblock %}
+{% block content %}
+<style>
+  @keyframes zaikaFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-6px); }
+  }
+  .zaika-float { animation: zaikaFloat 4s ease-in-out infinite; }
+</style>
+<div class="min-h-screen flex flex-col items-center justify-center px-6 py-12 text-center">
+  <div class="max-w-md w-full space-y-6">
+    <div class="zaika-float mx-auto w-20 h-20 rounded-2xl bg-[#EFECE5] flex items-center justify-center">
+      <svg class="w-10 h-10 text-[#E85D2A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 17h18M5 17a7 7 0 0 1 14 0M12 10V7M9 7h6" />
+      </svg>
+    </div>
+
+    <div class="space-y-2">
+      <p class="text-5xl font-bold tracking-tight text-[#E85D2A]">{{ status_code }}</p>
+      <h1 class="text-xl font-bold">{{ title }}</h1>
+      <p class="text-sm text-[#6E685F] leading-relaxed">{{ message }}</p>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+      <a href="/" class="px-5 py-2.5 rounded-xl bg-[#181615] text-white text-sm font-semibold">Back to Home</a>
+      <button type="button" onclick="history.back()" class="px-5 py-2.5 rounded-xl bg-[#EFECE5] text-[#181615] text-sm font-semibold">Go Back</button>
+      {% if show_retry %}
+      <button type="button" onclick="location.reload()" class="px-5 py-2.5 rounded-xl border border-[#E7E1D5] text-sm font-semibold">Retry</button>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

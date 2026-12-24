@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Earnings & Analytics — {{ restaurant.name }}{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto p-6 space-y-8">
+  <header class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-white/10">
+    <div>
+      <h1 class="text-xl font-bold">Earnings &amp; Analytics</h1>
+      <p class="text-xs text-white/55">{{ restaurant.name }} · Recognized Paid Revenue Only</p>
+    </div>
+    <div class="flex gap-2">
+      <a href="/admin-panel/" class="px-3.5 py-2 rounded-xl bg-white/10 text-xs font-semibold">Back to Admin</a>
+      <a href="/staff-logout/" class="px-3.5 py-2 rounded-xl border border-white/10 text-xs font-semibold">Sign out</a>
+    </div>
+  </header>
+
+  {% if date_error %}
+    <div class="bg-red-500/15 border border-red-500/40 text-red-200 px-4 py-3 rounded-xl text-xs">{{ date_error }}</div>
+  {% endif %}
+
+  <!-- Key Earnings Summary -->
+  <section class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+    <div class="rounded-2xl bg-[#181614] border border-white/10 p-4">
+      <p class="text-xs text-white/55">Today</p>
+      <p class="text-2xl font-bold mt-1">₹{{ today_rev }}</p>
+      <p class="text-[11px] text-white/45 mt-1">Yesterday: ₹{{ yesterday_rev }}</p>
+    </div>
+    <div class="rounded-2xl bg-[#181614] border border-white/10 p-4">
+      <p class="text-xs text-white/55">This Week</p>
+      <p class="text-2xl font-bold mt-1">₹{{ week_rev }}</p>
+      <p class="text-[11px] text-white/45 mt-1">This Month: ₹{{ month_rev }}</p>
+    </div>
+    <div class="rounded-2xl bg-[#181614] border border-white/10 p-4">
+      <p class="text-xs text-white/55">This Year</p>
+      <p class="text-2xl font-bold mt-1">₹{{ year_rev }}</p>
+      <p class="text-[11px] text-white/45 mt-1">{{ total_completed }} paid orders</p>
+    </div>
+    <div class="rounded-2xl bg-[#181614] border border-white/10 p-4">
+      <p class="text-xs text-white/55">Avg Order Value</p>
+      <p class="text-2xl font-bold mt-1">₹{{ aov }}</p>
+      <p class="text-[11px] text-[#E85D2A] mt-1">Pending: ₹{{ pending_rev }}</p>
+    </div>
+  </section>
+
+  <!-- Interactive Chart & Date Range -->
+  <section class="rounded-2xl bg-[#181614] border border-white/10 p-5 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <p class="text-xs text-white/55">Selected Period Revenue</p>
+        <div class="flex items-baseline gap-3">
+          <span class="text-3xl font-bold">₹{{ period_rev }}</span>
+          {% if pct_change is not None %}
+            <span class="text-xs font-semibold {% if pct_change >= 0 %}text-[#4ADE80]{% else %}text-red-400{% endif %}">
+              {% if pct_change >= 0 %}+{% endif %}{{ pct_change }}% vs previous period (₹{{ prev_rev }})
+            </span>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-1.5">
+        {% for key, label in range_choices %}{% endfor %}
+        <a href="?range=today" class="px-3 py-1.5 rounded-lg text-xs font-semibold {% if range_key == 'today' %}bg-[#E85D2A] text-white{% else %}bg-white/10 text-white/70{% endif %}">Today</a>
+        <a href="?range=7d" class="px-3 py-1.5 rounded-lg text-xs font-semibold {% if range_key == '7d' %}bg-[#E85D2A] text-white{% else %}bg-white/10 text-white/70{% endif %}">7D</a>
+        <a href="?range=30d" class="px-3 py-1.5 rounded-lg text-xs font-semibold {% if range_key == '30d' %}bg-[#E85D2A] text-white{% else %}bg-white/10 text-white/70{% endif %}">30D</a>
+        <a href="?range=this_month" class="px-3 py-1.5 rounded-lg text-xs font-semibold {% if range_key == 'this_month' %}bg-[#E85D2A] text-white{% else %}bg-white/10 text-white/70{% endif %}">This Month</a>
+        <a href="?range=last_month" class="px-3 py-1.5 rounded-lg text-xs font-semibold {% if range_key == 'last_month' %}bg-[#E85D2A] text-white{% else %}bg-white/10 text-white/70{% endif %}">Last Month</a>
+        <a href="?range=this_year" class="px-3 py-1.5 rounded-lg text-xs font-semibold {% if range_key == 'this_year' %}bg-[#E85D2A] text-white{% else %}bg-white/10 text-white/70{% endif %}">This Year</a>
+      </div>
+    </div>
+
+    <form method="get" class="flex flex-wrap items-center gap-2 text-xs">
+      <input type="hidden" name="range" value="custom" />
+      <input type="date" name="start" value="{{ start_str }}" required class="bg-[#121110] border border-white/10 rounded-lg px-2.5 py-1.5" />
+      <span class="text-white/50">to</span>
+      <input type="date" name="end" value="{{ end_str }}" required class="bg-[#121110] border border-white/10 rounded-lg px-2.5 py-1.5" />
+      <button type="submit" class="px-3 py-1.5 rounded-lg bg-white/10 font-semibold">Apply</button>
+    </form>
+
+    <div class="h-64">
+      <canvas id="earningsChart"></canvas>
+    </div>
+  </section>
+
+  <!-- Insights Grid -->
+  <section class="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <div class="rounded-2xl bg-[#181614] border border-white/10 p-5">
+      <h2 class="text-xs font-semibold uppercase tracking-wider text-white/60 mb-3">Best-Selling Items</h2>
+      <div class="space-y-2 text-xs">
+        {% for b in best_items %}
+          <div class="flex justify-between py-1 border-b border-white/5">
+            <span>{{ b.item_name }}</span>
+            <span class="font-semibold">{{ b.qty }} sold</span>
+          </div>
+        {% empty %}
+          <p class="text-white/45">No paid item sales yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="rounded-2xl bg-[#181614] border border-white/10 p-5">
+      <h2 class="text-xs font-semibold uppercase tracking-wider text-white/60 mb-3">Payment Methods</h2>
+      <div class="space-y-2 text-xs">
+        {% for p in payment_breakdown %}
+          <div class="flex justify-between py-1 border-b border-white/5">
+            <span>{{ p.payment_method|default:"Unspecified" }} ({{ p.count }})</span>
+            <span class="font-semibold">₹{{ p.total|floatformat:2 }}</span>
+          </div>
+        {% empty %}
+          <p class="text-white/45">No paid transactions yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="rounded-2xl bg-[#181614] border border-white/10 p-5">
+      <h2 class="text-xs font-semibold uppercase tracking-wider text-white/60 mb-3">Order Status</h2>
+      <div class="space-y-2 text-xs">
+        {% for s in status_breakdown %}
+          <div class="flex justify-between py-1 border-b border-white/5">
+            <span>{{ s.status }}</span>
+            <span class="font-semibold">{{ s.count }}</span>
+          </div>
+        {% empty %}
+          <p class="text-white/45">No orders recorded yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+const labels = {{ chart_labels_json|safe }};
+const values = {{ chart_values_json|safe }};
+new Chart(document.getElementById('earningsChart'), {
+  type: 'line',
+  data: {
+    labels,
+    datasets: [{
+      label: 'Paid Revenue (₹)',
+      data: values,
+      borderColor: '#E85D2A',
+      backgroundColor: 'rgba(232, 93, 42, 0.12)',
+      fill: true,
+      tension: 0.3,
+      pointRadius: 3
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { ticks: { color: '#9ca3af' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+      y: { ticks: { color: '#9ca3af' }, grid: { color: 'rgba(255,255,255,0.05)' }, beginAtZero: true }
+    }
+  }
+});
+</script>
+{% endblock %}

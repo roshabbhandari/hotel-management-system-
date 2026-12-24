@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Admin — Hotel Management System{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto p-6 space-y-8">
+  <header class="flex items-center justify-between pb-4 border-b border-white/10">
+    <div>
+      <h1 class="text-xl font-bold">Hotel Management System</h1>
+      <p class="text-xs text-white/55">Admin Dashboard · Total Sales: ₹{{ total_sales }} · Orders: {{ total_orders }}</p>
+    </div>
+    <div class="flex gap-2">
+      <a href="/admin-panel/analytics/" class="px-3.5 py-2 rounded-xl bg-white/10 text-xs font-semibold">Earnings &amp; Analytics</a>
+      <a href="/admin-panel/print-qr/" target="_blank" class="px-3.5 py-2 rounded-xl bg-[#E85D2A] text-xs font-semibold">Print QR Sheet</a>
+      <a href="/admin-panel/export-csv/" class="px-3.5 py-2 rounded-xl bg-white/10 text-xs font-semibold">Export CSV</a>
+      <a href="/staff-logout/" class="px-3.5 py-2 rounded-xl border border-white/10 text-xs font-semibold">Sign out</a>
+    </div>
+  </header>
+
+  {% if messages %}
+    {% for m in messages %}
+      <div class="bg-[#181614] border border-white/15 px-4 py-3 rounded-xl text-xs">{{ m }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <form method="post" enctype="multipart/form-data" class="lg:col-span-7 rounded-2xl bg-[#181614] border border-white/10 p-5 space-y-3">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_item" />
+      <h2 class="text-sm font-semibold">Add Menu Item</h2>
+      <div class="grid grid-cols-2 gap-3">
+        <input name="name" placeholder="Dish name" required class="bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-sm" />
+        <input type="number" step="0.01" name="price" placeholder="Price (₹)" required class="bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-sm" />
+      </div>
+      <input name="description" placeholder="Short description" class="w-full bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-sm" />
+      <div class="grid grid-cols-3 gap-3">
+        <select name="category_id" class="bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-sm">
+          {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+        </select>
+        <select name="station" class="bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-sm">
+          <option value="TANDOOR">Tandoor</option>
+          <option value="CURRY">Curry</option>
+          <option value="DRINKS">Drinks</option>
+        </select>
+        <select name="is_veg" class="bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-sm">
+          <option value="veg">Veg</option>
+          <option value="nonveg">Non-Veg</option>
+        </select>
+      </div>
+      <input type="file" name="photo" accept="image/*" class="text-xs text-white/70" />
+      <button type="submit" class="px-4 py-2.5 rounded-xl bg-[#E85D2A] text-sm font-semibold">Add Dish</button>
+    </form>
+
+    <div class="lg:col-span-5 rounded-2xl bg-[#181614] border border-white/10 p-5 space-y-4">
+      <h2 class="text-sm font-semibold">Manage Tables ({{ table_count }})</h2>
+      <form method="post" class="flex gap-2">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="update_tables" />
+        <input type="number" min="1" max="50" name="table_count" value="{{ table_count }}" class="w-24 bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-sm font-semibold" />
+        <button type="submit" class="px-4 py-2 rounded-xl bg-white text-[#181615] text-xs font-semibold">Update</button>
+      </form>
+      <div class="divide-y divide-white/10 max-h-48 overflow-y-auto">
+        {% for item in menu_items %}
+        <div class="py-2 flex items-center justify-between text-xs gap-2">
+          <span>{{ item.name }} — ₹{{ item.price }}</span>
+          <div class="flex items-center gap-2">
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="toggle_stock" />
+              <input type="hidden" name="item_id" value="{{ item.id }}" />
+              <button class="px-2 py-0.5 rounded bg-white/10 text-[11px]">{% if item.is_available %}In Stock{% else %}Sold Out{% endif %}</button>
+            </form>
+            <form method="post" onsubmit="return confirm('Remove this dish from your menu?');">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="delete_item" />
+              <input type="hidden" name="item_id" value="{{ item.id }}" />
+              <button class="text-white/50 hover:text-red-400">Delete</button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <section class="rounded-2xl bg-[#181614] border border-white/10 p-5">
+    <h2 class="text-sm font-semibold mb-4">Table QR Codes</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
+      {% for q in qr_list %}
+      <div class="rounded-xl bg-[#121110] border border-white/10 p-3 flex flex-col items-center gap-2">
+        <span class="text-xs font-semibold">Table {{ q.table_number }} {% if not q.is_active %}(Inactive){% endif %}</span>
+        <img src="data:image/png;base64,{{ q.qr_b64 }}" alt="Table {{ q.table_number }} QR" class="w-24 h-24 rounded-lg bg-white p-1" />
+        <div class="flex flex-wrap justify-center gap-2 text-[11px]">
+          <a href="{{ q.url }}" target="_blank" class="text-[#E85D2A] hover:underline">Open</a>
+          <a href="/admin-panel/table/{{ q.id }}/qr-download/" class="text-white/75 hover:underline">Download</a>
+        </div>
+        <div class="flex gap-1.5 w-full">
+          <form method="post" action="/admin-panel/table/{{ q.id }}/regenerate/" class="flex-1">
+            {% csrf_token %}
+            <button class="w-full py-1 rounded bg-white/10 text-[10px]">Regen</button>
+          </form>
+          <form method="post" action="/admin-panel/table/{{ q.id }}/toggle/" class="flex-1">
+            {% csrf_token %}
+            <button class="w-full py-1 rounded bg-white/10 text-[10px]">{% if q.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

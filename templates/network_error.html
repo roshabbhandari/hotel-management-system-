@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Connection Lost — Hotel Management System{% endblock %}
+{% block body_class %}bg-[#FAF8F5] text-[#181615] antialiased{% endblock %}
+{% block content %}
+<style>
+  @keyframes packetMove {
+    0% { stroke-dashoffset: 24; }
+    100% { stroke-dashoffset: 0; }
+  }
+  @keyframes signalPulse {
+    0%, 100% { opacity: 0.35; transform: scale(0.95); }
+    50% { opacity: 1; transform: scale(1.05); }
+  }
+  .net-packet { stroke-dasharray: 6 6; animation: packetMove 1.4s linear infinite; }
+  .net-pulse { transform-origin: center; animation: signalPulse 2.4s ease-in-out infinite; }
+</style>
+
+<div class="min-h-screen flex flex-col items-center justify-center px-6 py-12 text-center">
+  <div class="max-w-md w-full space-y-6">
+    <!-- Animated Network SVG -->
+    <div class="mx-auto w-56 h-28 flex items-center justify-center">
+      <svg viewBox="0 0 240 100" class="w-full h-full" fill="none" aria-hidden="true">
+        <!-- Device -->
+        <rect x="16" y="28" width="44" height="44" rx="10" fill="#EFECE5" stroke="#181615" stroke-width="2"/>
+        <circle cx="38" cy="50" r="6" fill="#E85D2A" class="net-pulse"/>
+        <!-- Connection Line -->
+        <line x1="64" y1="50" x2="108" y2="50" stroke="#E85D2A" stroke-width="2.5" class="net-packet"/>
+        <!-- Break / Disconnected Symbol -->
+        <circle cx="120" cy="50" r="12" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+        <path d="M115 45l10 10M125 45l-10 10" stroke="#DC2626" stroke-width="2" stroke-linecap="round"/>
+        <!-- Line to Server -->
+        <line x1="132" y1="50" x2="176" y2="50" stroke="#D6CFC2" stroke-width="2.5" stroke-dasharray="4 4"/>
+        <!-- Server -->
+        <rect x="180" y="24" width="44" height="52" rx="10" fill="#EFECE5" stroke="#181615" stroke-width="2"/>
+        <line x1="190" y1="40" x2="214" y2="40" stroke="#181615" stroke-width="2" stroke-linecap="round"/>
+        <line x1="190" y1="50" x2="214" y2="50" stroke="#181615" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="202" cy="63" r="3" fill="#6E685F"/>
+      </svg>
+    </div>
+
+    <div class="space-y-2">
+      <span id="connBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-100 text-red-800 text-xs font-semibold">
+        <span class="w-2 h-2 rounded-full bg-red-600"></span>
+        Disconnected
+      </span>
+      <h1 class="text-2xl font-bold tracking-tight">Connection Lost</h1>
+      <p class="text-sm text-[#6E685F] leading-relaxed">
+        We're having trouble connecting to the server. Your internet connection or the server may be temporarily unavailable.
+      </p>
+      <p class="text-xs text-[#8E877D]">
+        Any unsaved changes or orders may not have been submitted.
+      </p>
+    </div>
+
+    <div class="text-xs text-[#6E685F] space-y-1">
+      {% if request.request_id %}<div>Reference ID: <span class="font-mono">{{ request.request_id }}</span></div>{% endif %}
+      <div>Last check: <span id="lastAttempt">Just now</span></div>
+    </div>
+
+    <div id="retryStatus" class="hidden text-xs font-medium px-4 py-2.5 rounded-xl"></div>
+
+    <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+      <button type="button" id="retryBtn" onclick="retryConnection()" class="px-5 py-2.5 rounded-xl bg-[#E85D2A] text-white text-sm font-semibold">
+        Retry Connection
+      </button>
+      <a href="/" class="px-5 py-2.5 rounded-xl bg-[#181615] text-white text-sm font-semibold">Go to Homepage</a>
+      <button type="button" onclick="history.back()" class="px-5 py-2.5 rounded-xl bg-[#EFECE5] text-[#181615] text-sm font-semibold">Return to Previous Page</button>
+      <a href="/about/" class="px-4 py-2.5 rounded-xl border border-[#E7E1D5] text-sm font-semibold">Contact Support</a>
+    </div>
+  </div>
+</div>
+
+<script>
+let checking = false;
+async function retryConnection() {
+  if (checking) return;
+  checking = true;
+  const btn = document.getElementById('retryBtn');
+  const statusEl = document.getElementById('retryStatus');
+  const badge = document.getElementById('connBadge');
+  btn.disabled = true;
+  btn.textContent = 'Checking...';
+  document.getElementById('lastAttempt').textContent = new Date().toLocaleTimeString();
+
+  try {
+    const res = await fetch('/health/', { cache: 'no-store' });
+    if (res.ok) {
+      badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-100 text-green-800 text-xs font-semibold';
+      badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-green-600"></span>Connected';
+      statusEl.className = 'text-xs font-medium px-4 py-2.5 rounded-xl bg-green-50 text-green-800 border border-green-200';
+      statusEl.textContent = 'Connection restored! You can safely continue.';
+      statusEl.classList.remove('hidden');
+    } else {
+      throw new Error('Server unavailable');
+    }
+  } catch {
+    statusEl.className = 'text-xs font-medium px-4 py-2.5 rounded-xl bg-red-50 text-red-800 border border-red-200';
+    statusEl.textContent = 'Still unable to reach the server. Please try again in a moment.';
+    statusEl.classList.remove('hidden');
+  } finally {
+    setTimeout(() => {
+      checking = false;
+      btn.disabled = false;
+      btn.textContent = 'Retry Connection';
+    }, 1000);
+  }
+}
+</script>
+{% endblock %}

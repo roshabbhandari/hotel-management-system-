@@ -1,0 +1,333 @@
+import json
+from asgiref.sync import async_to_sync
+from channels.testing import WebsocketCommunicator
+from django.contrib.auth.models import Group, User
+from django.test import TestCase, override_settings
+from core.models import AuditLog, DemoInquiry, Expense, MenuItem, Order, PaymentTransaction, Reservation, Restaurant, RestaurantTable, Review, ServiceRequest, StaffProfile
+from core.views import ensure_seed
+from hotel_site.asgi import application
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class HotelPlatformTests(TestCase):
+    def setUp(self):
+        ensure_seed()
+        self.rest = Restaurant.objects.first()
+        self.table = RestaurantTable.objects.filter(restaurant=self.rest, table_number=1).first()
+        self.item = MenuItem.objects.filter(restaurant=self.rest).first()
+
+        self.admin_user = User.objects.get(username="admin")
+        self.kitchen_user = User.objects.create_user("chef", "chef@hotel.in", "chef123")
+        self.kitchen_user.groups.add(Group.objects.get(name="KITCHEN"))
+        StaffProfile.objects.create(user=self.kitchen_user, restaurant=self.rest)
+
+        self.waiter_user = User.objects.create_user("aman", "aman@hotel.in", "aman123")
+        self.waiter_user.groups.add(Group.objects.get(name="WAITER"))
+        StaffProfile.objects.create(user=self.waiter_user, restaurant=self.rest)
+
+    def test_customer_order_page_loads_with_categories(self):
+        res = self.client.get("/order/?table=1")
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "Table 1")
+        self.assertContains(res, "Starters")
+
+    def test_customer_registration_and_login(self):
+        res = self.client.post(
+            "/customer-auth/",
+            {"mode": "register", "name": "Riya", "email": "riya@example.com", "password": "secret123", "table_number": "1"},
+        )
+        self.assertEqual(res.status_code, 302)
+        self.assertEqual(self.client.session["customer_email"], "riya@example.com")
+
+    def test_place_order_with_coupon_and_payment_verification(self):
+        cart = json.dumps([{"id": self.item.id, "qty": 2}])
+        res = self.client.post(
+            "/place-order/",
+            {"table_number": "1", "cart_json": cart, "coupon_code": "ZAIKA10"},
+        )
+        self.assertEqual(res.status_code, 302)
+        order = Order.objects.first()
+        self.assertIsNotNone(order)
+        expected_subtotal = round(self.item.price * 2, 2)
+        self.assertEqual(order.subtotal, expected_subtotal)
+        self.assertLess(order.total_amount, expected_subtotal * 1.10)  # 10% coupon applied
+
+        # Customer initiates payment -> must NOT become PAID immediately
+        self.client.post(f"/pay-order/{order.id}/", {"method": "ONLINE"})
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, "PENDING_VERIFICATION")
+
+        # Waiter confirms payment -> becomes PAID
+        self.client.force_login(self.waiter_user)
+        self.client.post(f"/confirm-payment/{order.id}/")
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, "PAID")
+
+    def test_rbac_enforcement(self):
+        # Kitchen user cannot access Admin Panel
+        self.client.force_login(self.kitchen_user)
+        self.assertEqual(self.client.get("/admin-panel/").status_code, 403)
+        self.assertEqual(self.client.get("/kitchen/").status_code, 200)
+
+        # Waiter user cannot access Kitchen or Admin
+        self.client.force_login(self.waiter_user)
+        self.assertEqual(self.client.get("/admin-panel/").status_code, 403)
+        self.assertEqual(self.client.get("/kitchen/").status_code, 403)
+        self.assertEqual(self.client.get("/waiter/").status_code, 200)
+
+        # Admin user can access Admin Panel
+        self.client.force_login(self.admin_user)
+        self.assertEqual(self.client.get("/admin-panel/").status_code, 200)
+
+    def test_waiter_call_review_and_ready_orders(self):
+        self.client.post("/call-waiter/", {"table_number": "1", "request_type": "WATER"})
+        self.assertEqual(ServiceRequest.objects.filter(is_resolved=False).count(), 1)
+
+        self.client.post("/submit-review/", {"table_number": "1", "rating": "5", "comment": "Great food!"})
+        self.assertEqual(Review.objects.count(), 1)
+
+        order = Order.objects.create(restaurant=self.rest, table=self.table, status="READY", total_amount=100)
+        self.client.force_login(self.waiter_user)
+        res = self.client.get("/waiter/")
+        self.assertContains(res, f"Order #{order.id}")
+
+    def test_health_endpoint(self):
+        res = self.client.get("/health/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["status"], "ok")
+
+    def test_multi_restaurant_slug_isolation(self):
+        other = Restaurant.objects.create(name="Himalayan Kitchen", slug="himalayan-ktm", location="Kathmandu")
+        RestaurantTable.objects.create(restaurant=other, table_number=1)
+        res = self.client.get("/r/himalayan-ktm/order/?table=1")
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "Himalayan Kitchen")
+        self.assertNotContains(res, "Paneer Tikka")
+
+    def test_esewa_initiate_and_reject_unverified(self):
+        order = Order.objects.create(restaurant=self.rest, table=self.table, total_amount=500.0)
+        res = self.client.get(f"/payment/esewa/initiate/{order.id}/")
+        self.assertEqual(res.status_code, 200)
+        tx_uuid = res.json()["transaction_uuid"]
+        self.assertEqual(PaymentTransaction.objects.filter(transaction_uuid=tx_uuid).count(), 1)
+
+        # Verification without secret/signature must fail
+        v_res = self.client.post("/payment/esewa/verify/", {"transaction_uuid": tx_uuid, "signature": "bad"})
+        self.assertEqual(v_res.status_code, 400)
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, "UNPAID")
+
+    def test_analytics_dashboard_calculations_and_rbac(self):
+        # Non-admin blocked
+        self.client.force_login(self.waiter_user)
+        self.assertEqual(self.client.get("/admin-panel/analytics/").status_code, 403)
+
+        # Create Paid, Unpaid, and Rejected orders
+        Order.objects.create(restaurant=self.rest, table=self.table, status="SERVED", payment_status="PAID", payment_method="ESEWA", total_amount=400.0)
+        Order.objects.create(restaurant=self.rest, table=self.table, status="PENDING", payment_status="UNPAID", total_amount=999.0)
+        Order.objects.create(restaurant=self.rest, table=self.table, status="REJECTED", payment_status="PAID", total_amount=500.0)
+
+        self.client.force_login(self.admin_user)
+        res = self.client.get("/admin-panel/analytics/?range=today")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.context["today_rev"], 400.0)
+        self.assertEqual(res.context["pending_rev"], 999.0)
+        self.assertEqual(res.context["total_completed"], 1)
+
+    def test_cross_restaurant_staff_isolation(self):
+        other = Restaurant.objects.create(name="Himalayan Kitchen", slug="himalayan-ktm", location="Kathmandu")
+        other_table = RestaurantTable.objects.create(restaurant=other, table_number=1)
+        other_order = Order.objects.create(restaurant=other, table=other_table, total_amount=250.0)
+
+        # Waiter from Zaika cannot confirm payment for Himalayan Kitchen
+        self.client.force_login(self.waiter_user)
+        res = self.client.post(f"/confirm-payment/{other_order.id}/")
+        self.assertEqual(res.status_code, 404)
+
+        # Kitchen from Zaika cannot update Himalayan Kitchen's order
+        self.client.force_login(self.kitchen_user)
+        res = self.client.post(f"/kitchen/order/{other_order.id}/", {"status": "ACCEPTED"})
+        self.assertEqual(res.status_code, 404)
+
+    def test_websocket_auth_and_isolation(self):
+        async def run_ws():
+            # Unauthenticated rejected
+            comm = WebsocketCommunicator(application, f"/ws/restaurant/{self.rest.slug}/")
+            connected, _ = await comm.connect()
+            self.assertFalse(connected)
+
+            # Authenticated staff for same restaurant accepted
+            comm2 = WebsocketCommunicator(application, f"/ws/restaurant/{self.rest.slug}/")
+            comm2.scope["user"] = self.kitchen_user
+            connected2, _ = await comm2.connect()
+            self.assertTrue(connected2)
+            await comm2.disconnect()
+
+            # Authenticated staff for different restaurant rejected
+            comm3 = WebsocketCommunicator(application, "/ws/restaurant/other-slug/")
+            comm3.scope["user"] = self.kitchen_user
+            connected3, _ = await comm3.connect()
+            self.assertFalse(connected3)
+
+        async_to_sync(run_ws)()
+
+    def test_landing_onboarding_and_expo_reset(self):
+        # Landing page & inquiry
+        res = self.client.get("/")
+        self.assertEqual(res.status_code, 200)
+        self.client.post("/", {"name": "Raj", "restaurant_name": "Taj", "email": "raj@taj.in"})
+        self.assertEqual(DemoInquiry.objects.count(), 1)
+
+        # Expo reset
+        res_expo = self.client.get("/expo/reset/")
+        self.assertEqual(res_expo.status_code, 302)
+        self.assertTrue(Restaurant.objects.filter(slug="zaika-expo", is_demo=True).exists())
+
+        # Restaurant onboarding
+        res_reg = self.client.post("/register-restaurant/", {
+            "restaurant_name": "Spice Hub",
+            "slug": "spice-hub",
+            "location": "Pokhara",
+            "username": "spiceadmin",
+            "email": "spice@hub.in",
+            "password": "password123",
+        })
+        self.assertEqual(res_reg.status_code, 302)
+        self.assertTrue(Restaurant.objects.filter(slug="spice-hub").exists())
+
+    def test_smart_qr_entry_manual_selection_and_regeneration(self):
+        # 1. Manual table selection when no table param
+        res_sel = self.client.get(f"/r/{self.rest.slug}/order/")
+        self.assertEqual(res_sel.status_code, 200)
+        self.assertContains(res_sel, "Where are you seated?")
+
+        # 2. Valid QR token opens menu & sets session
+        old_token = self.table.qr_token
+        res_qr = self.client.get(f"/r/{self.rest.slug}/t/{old_token}/")
+        self.assertEqual(res_qr.status_code, 302)
+        self.assertEqual(self.client.session["verified_table_id"], self.table.id)
+
+        # 3. Regenerate QR invalidates old token
+        self.client.force_login(self.admin_user)
+        self.client.post(f"/admin-panel/table/{self.table.id}/regenerate/")
+        self.table.refresh_from_db()
+        self.assertNotEqual(self.table.qr_token, old_token)
+
+        res_old = self.client.get(f"/r/{self.rest.slug}/t/{old_token}/")
+        self.assertEqual(res_old.status_code, 302)
+        self.assertIn(f"/r/{self.rest.slug}/order/", res_old.url)
+
+        # 4. Deactivated table rejected
+        self.client.post(f"/admin-panel/table/{self.table.id}/toggle/")
+        self.table.refresh_from_db()
+        self.assertFalse(self.table.is_active)
+        res_inactive = self.client.get(f"/r/{self.rest.slug}/t/{self.table.qr_token}/")
+        self.assertEqual(res_inactive.status_code, 302)
+
+    def test_pwa_manifest_sw_and_offline(self):
+        self.assertEqual(self.client.get("/manifest.json").status_code, 200)
+        self.assertEqual(self.client.get("/sw.js").status_code, 200)
+        res_off = self.client.get("/offline/")
+        self.assertEqual(res_off.status_code, 200)
+        self.assertContains(res_off, "Connection Lost")
+        res_net = self.client.get("/network-error/")
+        self.assertEqual(res_net.status_code, 200)
+        self.assertContains(res_net, "Retry Connection")
+
+    def test_info_pages_reservations_and_expenses(self):
+        self.assertEqual(self.client.get("/about/").status_code, 200)
+        self.assertEqual(self.client.get("/privacy/").status_code, 200)
+        self.assertEqual(self.client.get("/terms/").status_code, 200)
+
+        res_r = self.client.post(f"/r/{self.rest.slug}/reserve/", {
+            "guest_name": "Kiran",
+            "guest_email": "kiran@example.com",
+            "party_size": "4",
+            "reserved_for": "8:00 PM",
+        })
+        self.assertEqual(res_r.status_code, 302)
+        self.assertEqual(Reservation.objects.count(), 1)
+
+        self.client.force_login(self.admin_user)
+        res_e = self.client.post("/admin-panel/expenses/", {"title": "Vegetables", "amount": "1500"})
+        self.assertEqual(res_e.status_code, 302)
+        self.assertEqual(Expense.objects.count(), 1)
+
+    def test_audit_log_tenant_suspension_and_readiness(self):
+        # /ready/ and X-Request-ID
+        r = self.client.get("/ready/")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("X-Request-ID", r.headers)
+
+        # AuditLog on payment confirmation
+        order = Order.objects.create(restaurant=self.rest, table=self.table, total_amount=200.0)
+        self.client.force_login(self.waiter_user)
+        self.client.post(f"/confirm-payment/{order.id}/")
+        self.assertEqual(AuditLog.objects.filter(action="PAYMENT_CONFIRMED").count(), 1)
+
+        # Suspended restaurant blocks staff access
+        self.rest.is_suspended = True
+        self.rest.save()
+        self.assertEqual(self.client.get("/waiter/").status_code, 403)
+
+    def test_custom_error_pages_and_json_errors(self):
+        # 404 HTML
+        res_404 = self.client.get("/this-page-does-not-exist/")
+        self.assertEqual(res_404.status_code, 404)
+        self.assertContains(res_404, "Oops! This page isn&#x27;t on our menu.", status_code=404)
+
+        # 404 JSON for API/Accept header
+        res_json = self.client.get("/api/nonexistent/", HTTP_ACCEPT="application/json")
+        self.assertEqual(res_json.status_code, 404)
+        self.assertEqual(res_json.json()["status"], 404)
+
+        # 403 HTML
+        self.client.force_login(self.waiter_user)
+        res_403 = self.client.get("/admin-panel/")
+        self.assertEqual(res_403.status_code, 403)
+        self.assertContains(res_403, "Access Denied", status_code=403)
+
+    def test_customer_order_idor_blocked(self):
+        table2 = RestaurantTable.objects.filter(restaurant=self.rest, table_number=2).first()
+        other_order = Order.objects.create(restaurant=self.rest, table=table2, total_amount=300.0)
+        # Set session to Table 1
+        self.client.get(f"/r/{self.rest.slug}/t/{self.table.qr_token}/")
+        self.assertEqual(self.client.post(f"/pay-order/{other_order.id}/", {"method": "CASH"}).status_code, 403)
+        self.assertEqual(self.client.get(f"/order/receipt/{other_order.id}/").status_code, 403)
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        EMAIL_HOST_USER="billing@hotel.local",
+        EMAIL_HOST_PASSWORD="test-password",
+        DEFAULT_FROM_EMAIL="billing@hotel.local",
+    )
+    def test_bill_email_sent_on_payment_confirmation(self):
+        from django.core import mail
+        order = Order.objects.create(
+            restaurant=self.rest,
+            table=self.table,
+            customer_email="guest@example.com",
+            customer_name="Guest",
+            subtotal=200.0,
+            tax_amount=10.0,
+            service_charge=10.0,
+            total_amount=220.0,
+            payment_method="CASH",
+        )
+        self.client.force_login(self.waiter_user)
+        self.client.post(f"/confirm-payment/{order.id}/")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["guest@example.com"])
+        self.assertIn("Order #", mail.outbox[0].subject)
+        self.assertIn("220.00", mail.outbox[0].body)
+        self.assertEqual(len(mail.outbox[0].alternatives), 1)
+
+        # Reservation confirmation & Demo inquiry notification emails
+        self.client.post(f"/r/{self.rest.slug}/reserve/", {
+            "guest_name": "Kiran",
+            "guest_email": "kiran@example.com",
+            "party_size": "2",
+            "reserved_for": "8:00 PM",
+        })
+        self.client.post("/", {"name": "Raj", "restaurant_name": "Taj", "email": "raj@taj.in"})
+        self.assertEqual(len(mail.outbox), 3)
