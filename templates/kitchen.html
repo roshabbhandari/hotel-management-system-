@@ -84,8 +84,14 @@ updateTimers();
 
 (function connectWS() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const ws = new WebSocket(`${proto}://${location.host}/ws/restaurant/{{ restaurant.slug|default:"zaika-indore" }}/`);
-  ws.onmessage = () => { playChime(); setTimeout(() => location.reload(), 300); };
+  let ws = null;
+  function connectKitchenWs() {
+    ws = new WebSocket(`${proto}://${location.host}/ws/restaurant/{{ restaurant.slug|default:"zaika-indore" }}/`);
+    ws.onmessage = () => { playChime(); setTimeout(() => location.reload(), 300); };
+    ws.onclose = () => { setTimeout(connectKitchenWs, 3000); };
+  }
+  connectKitchenWs();
+  setInterval(() => { if (!ws || ws.readyState !== WebSocket.OPEN) location.reload(); }, 5000);
   ws.onclose = () => setTimeout(connectWS, 3000);
 })();
 </script>

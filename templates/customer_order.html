@@ -376,5 +376,36 @@ document.getElementById('orderForm')?.addEventListener('submit', () => {
   try { localStorage.removeItem(CART_KEY); } catch {}
 });
 renderCart();
+
+// Live order status updates for customer
+(function () {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  let ws = null;
+  function showOrderToast(msg) {
+    let t = document.getElementById('liveOrderToast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'liveOrderToast';
+      t.className = 'fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-[#181615] text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg border border-white/10';
+      document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.classList.remove('hidden');
+  }
+  function connectOrderWs() {
+    ws = new WebSocket(`${proto}://${location.host}/ws/restaurant/{{ restaurant.slug|default:"zaika-indore" }}/`);
+    ws.onmessage = (ev) => {
+      try {
+        const data = JSON.parse(ev.data || '{}');
+        if (data.type === 'ORDER_UPDATED') {
+          showOrderToast(`Order #${data.order_id} is now ${data.status}!`);
+          setTimeout(() => location.reload(), 1200);
+        }
+      } catch {}
+    };
+    ws.onclose = () => { setTimeout(connectOrderWs, 3000); };
+  }
+  connectOrderWs();
+})();
 </script>
 {% endblock %}
