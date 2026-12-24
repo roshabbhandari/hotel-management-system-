@@ -290,7 +290,12 @@ def customer_auth_view(request):
         else:
             messages.error(request, "Invalid email or password.")
 
-    return redirect(f"/order/?table={table_num}")
+    resp = redirect(f"/order/?table={table_num}")
+    if request.session.get("customer_email"):
+        request.session.set_expiry(60 * 60 * 24 * 365)
+        resp.set_cookie("hms_customer_email", request.session["customer_email"], max_age=60 * 60 * 24 * 365, samesite="Lax")
+        resp.set_cookie("hms_customer_name", request.session.get("customer_name", "Guest"), max_age=60 * 60 * 24 * 365, samesite="Lax")
+    return resp
 
 
 @require_POST
@@ -308,7 +313,12 @@ def place_order_view(request):
 
     if not cart:
         messages.error(request, "Your order is empty.")
-        return redirect(f"/order/?table={table_num}")
+        resp = redirect(f"/order/?table={table_num}")
+    if request.session.get("customer_email"):
+        request.session.set_expiry(60 * 60 * 24 * 365)
+        resp.set_cookie("hms_customer_email", request.session["customer_email"], max_age=60 * 60 * 24 * 365, samesite="Lax")
+        resp.set_cookie("hms_customer_name", request.session.get("customer_name", "Guest"), max_age=60 * 60 * 24 * 365, samesite="Lax")
+    return resp
 
     subtotal = 0.0
     with transaction.atomic():
@@ -345,7 +355,12 @@ def place_order_view(request):
     table.save()
     broadcast_event(rest.slug, {"type": "NEW_ORDER", "order_id": order.id, "table": table.table_number})
     messages.success(request, "Your order has been placed! We are preparing it now.")
-    return redirect(f"/order/?table={table_num}")
+    resp = redirect(f"/order/?table={table_num}")
+    if request.session.get("customer_email"):
+        request.session.set_expiry(60 * 60 * 24 * 365)
+        resp.set_cookie("hms_customer_email", request.session["customer_email"], max_age=60 * 60 * 24 * 365, samesite="Lax")
+        resp.set_cookie("hms_customer_name", request.session.get("customer_name", "Guest"), max_age=60 * 60 * 24 * 365, samesite="Lax")
+    return resp
 
 
 @require_POST
@@ -359,7 +374,12 @@ def call_waiter_view(request):
     table.save()
     broadcast_event(rest.slug, {"type": "SERVICE_REQUEST", "table": table.table_number, "request_type": req_type})
     messages.success(request, "Someone from our team is on the way to your table.")
-    return redirect(f"/order/?table={table_num}")
+    resp = redirect(f"/order/?table={table_num}")
+    if request.session.get("customer_email"):
+        request.session.set_expiry(60 * 60 * 24 * 365)
+        resp.set_cookie("hms_customer_email", request.session["customer_email"], max_age=60 * 60 * 24 * 365, samesite="Lax")
+        resp.set_cookie("hms_customer_name", request.session.get("customer_name", "Guest"), max_age=60 * 60 * 24 * 365, samesite="Lax")
+    return resp
 
 
 @require_POST
@@ -371,7 +391,12 @@ def submit_review_view(request):
     if comment:
         Review.objects.create(restaurant=rest, table_number=table_num, rating=rating, comment=comment)
         messages.success(request, "Thank you for sharing your feedback.")
-    return redirect(f"/order/?table={table_num}")
+    resp = redirect(f"/order/?table={table_num}")
+    if request.session.get("customer_email"):
+        request.session.set_expiry(60 * 60 * 24 * 365)
+        resp.set_cookie("hms_customer_email", request.session["customer_email"], max_age=60 * 60 * 24 * 365, samesite="Lax")
+        resp.set_cookie("hms_customer_name", request.session.get("customer_name", "Guest"), max_age=60 * 60 * 24 * 365, samesite="Lax")
+    return resp
 
 
 @require_POST
