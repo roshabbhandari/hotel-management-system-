@@ -167,10 +167,29 @@ function filterMenu() {
     row.style.display = show ? 'flex' : 'none';
   });
 }
-const cart = {};
+const CART_KEY = 'hms_cart_table_{{ table.table_number|default:"1" }}';
+const cart = (() => {
+  try { return JSON.parse(localStorage.getItem(CART_KEY) || '{}'); } catch { return {}; }
+})();
+function saveCart() {
+  try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch {}
+}
 function addItem(id, name, price) {
   if (!cart[id]) cart[id] = { id, name, price, qty: 0 };
   cart[id].qty += 1;
+  saveCart();
+  renderCart();
+}
+function updateQty(id, delta) {
+  if (!cart[id]) return;
+  cart[id].qty += delta;
+  if (cart[id].qty <= 0) delete cart[id];
+  saveCart();
+  renderCart();
+}
+function clearCart() {
+  Object.keys(cart).forEach(k => delete cart[k]);
+  saveCart();
   renderCart();
 }
 function renderCart() {
@@ -178,10 +197,26 @@ function renderCart() {
   const form = document.getElementById('orderForm');
   const summary = document.getElementById('cartSummary');
   const input = document.getElementById('cartJson');
-  if (entries.length === 0) { form.classList.add('hidden'); return; }
+  if (entries.length === 0) { form.classList.add('hidden'); input.value = '[]'; return; }
   form.classList.remove('hidden');
-  summary.innerHTML = entries.map(e => `<div>${e.qty}× ${e.name} — ₹${e.qty * e.price}</div>`).join('');
+  let total = 0;
+  summary.innerHTML = entries.map(e => {
+    const sub = e.qty * e.price;
+    total += sub;
+    return `<div class="flex items-center justify-between gap-2 py-1 border-b border-white/5">
+      <span class="truncate">${e.name} <span class="text-white/50">₹${sub}</span></span>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="updateQty(${e.id}, -1)" class="w-6 h-6 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold">−</button>
+        <span class="w-5 text-center font-semibold">${e.qty}</span>
+        <button type="button" onclick="updateQty(${e.id}, 1)" class="w-6 h-6 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold">+</button>
+      </div>
+    </div>`;
+  }).join('') + `<div class="flex items-center justify-between pt-2 font-bold text-sm text-[#E85D2A]"><span>Total</span><span>₹${total}</span></div>`;
   input.value = JSON.stringify(entries);
 }
+document.getElementById('orderForm')?.addEventListener('submit', () => {
+  try { localStorage.removeItem(CART_KEY); } catch {}
+});
+renderCart();
 </script>
 {% endblock %}
