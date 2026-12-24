@@ -78,16 +78,20 @@
     {% endfor %}
   </div>
 
-  <form method="post" action="/place-order/" id="orderForm" class="hidden bg-white rounded-2xl p-4 border border-[#E7E1D5] space-y-3 mb-6">
-    {% csrf_token %}
-    <input type="hidden" name="table_number" value="{{ table.table_number }}" />
-    <input type="hidden" name="cart_json" id="cartJson" />
-    <div id="cartSummary" class="text-xs space-y-1"></div>
-    <input name="special_instructions" placeholder="Special instructions (optional)" class="w-full bg-[#FAF8F5] rounded-xl px-3 py-2 text-xs" />
-    <input name="coupon_code" placeholder="Promo code (e.g. ZAIKA10 or WELCOME20)" class="w-full bg-[#FAF8F5] rounded-xl px-3 py-2 text-xs uppercase" />
-    <div class="flex gap-2">
-      <button type="button" onclick="openBillModal()" class="flex-1 py-3 rounded-xl bg-[#FAF8F5] border border-[#E7E1D5] text-[#181615] text-sm font-semibold hover:bg-[#F3EFE6] transition">Preview Bill</button>
-      <button type="submit" class="flex-1 py-3 rounded-xl bg-[#181615] text-white text-sm font-semibold hover:opacity-90 transition">Place Order</button>
+  <form method="post" action="/place-order/" id="orderForm" class="hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E7E1D5] shadow-[0_-8px_30px_rgba(0,0,0,0.12)] p-4">
+    <div class="max-w-lg mx-auto space-y-2.5">
+      {% csrf_token %}
+      <input type="hidden" name="table_number" value="{{ table.table_number }}" />
+      <input type="hidden" name="cart_json" id="cartJson" />
+      <div id="cartSummary" class="text-xs space-y-1 max-h-32 overflow-y-auto"></div>
+      <div class="grid grid-cols-2 gap-2">
+        <input name="special_instructions" placeholder="Instructions (optional)" class="w-full bg-[#FAF8F5] rounded-xl px-3 py-2 text-xs" />
+        <input name="coupon_code" placeholder="Promo code" class="w-full bg-[#FAF8F5] rounded-xl px-3 py-2 text-xs uppercase" />
+      </div>
+      <div class="flex gap-2">
+        <button type="button" onclick="openBillModal()" class="flex-1 py-3 rounded-xl bg-[#FAF8F5] border border-[#E7E1D5] text-[#181615] text-sm font-semibold hover:bg-[#F3EFE6] transition">Preview Bill</button>
+        <button type="submit" class="flex-1 py-3 rounded-xl bg-[#E85D2A] text-white text-sm font-semibold hover:opacity-90 transition">Place Order</button>
+      </div>
     </div>
   </form>
 
