@@ -710,6 +710,8 @@ def order_receipt_view(request, order_id):
 
 def staff_login_view(request):
     ensure_seed()
+    if request.user.is_authenticated and request.method == "GET":
+        return redirect(request.GET.get("next", "/admin-panel/"))
     if request.method == "POST":
         user = authenticate(
             request,
