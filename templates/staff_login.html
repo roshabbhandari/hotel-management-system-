@@ -23,7 +23,7 @@
       <span class="text-xs font-semibold uppercase tracking-wider text-white/60">Admin OTP Login</span>
       <span id="otp-badge" class="hidden text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Verified</span>
     </div>
-    <form method="post" class="space-y-3">
+    <form id="adminOtpForm" method="post" class="space-y-3">
       {% csrf_token %}
       <div class="flex gap-2">
         <input id="otp-email" name="admin_email" type="email" value="roshabbhandari1334@gmail.com" readonly class="flex-1 bg-[#121110] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white/80 outline-none" />
@@ -117,7 +117,8 @@ async function verifyOtp() {
     const data = await res.json();
     if (res.ok && data.ok) {
       document.getElementById('otp-badge').classList.remove('hidden');
-      showOtpStatus(data.message || 'Email verified!', false);
+      showOtpStatus('Verified! Signing in...', false);
+      document.getElementById('adminOtpForm').submit();
     } else {
       showOtpStatus(data.error || 'Invalid code.', true);
     }
