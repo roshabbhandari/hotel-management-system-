@@ -2,43 +2,35 @@
 {% block title %}Staff Sign In — Hotel Management System{% endblock %}
 {% block content %}
 <div class="min-h-screen flex items-center justify-center p-6">
-  <div class="w-full max-w-sm rounded-2xl bg-[#181614] border border-white/10 p-6">
-  <form method="post" class="space-y-4">
-    {% csrf_token %}
-    <div>
-      <h1 class="text-xl font-bold">Staff Sign In</h1>
+  <div class="w-full max-w-sm rounded-2xl bg-[#181614] border border-white/10 p-6 space-y-5 shadow-xl">
+    <div class="flex items-center justify-between">
+      <div>
+        <h1 class="text-xl font-bold">Staff &amp; Admin Sign In</h1>
+        <p class="text-xs text-white/55 mt-1">Sign in securely with Email OTP</p>
+      </div>
+      <span id="otp-badge" class="hidden text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Verified</span>
     </div>
+
     {% if messages %}
       {% for m in messages %}
-        <p class="text-xs text-[#E85D2A]">{{ m }}</p>
+        <p class="text-xs text-[#E85D2A] bg-[#E85D2A]/10 border border-[#E85D2A]/25 rounded-xl px-3 py-2">{{ m }}</p>
       {% endfor %}
     {% endif %}
-    <input name="username" placeholder="Username" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm outline-none" />
-    <input type="password" name="password" placeholder="Password" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm outline-none" />
-    <button type="submit" class="w-full py-3 rounded-xl bg-[#E85D2A] font-semibold text-sm">Sign In</button>
-  </form>
 
-  <div class="mt-6 pt-5 border-t border-white/10">
-    <div class="flex items-center justify-between mb-3">
-      <span class="text-xs font-semibold uppercase tracking-wider text-white/60">Admin OTP Login</span>
-      <span id="otp-badge" class="hidden text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Verified</span>
-    </div>
     <form id="adminOtpForm" method="post" class="space-y-3">
       {% csrf_token %}
       <div class="flex gap-2">
-        <input id="otp-email" name="admin_email" type="email" value="roshabbhandari1334@gmail.com" readonly class="flex-1 bg-[#121110] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white/80 outline-none" />
-        <button id="send-otp-btn" type="button" onclick="sendOtp()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 active:scale-[0.98] text-xs font-semibold whitespace-nowrap transition-all disabled:opacity-50 disabled:cursor-not-allowed">Send OTP</button>
+        <input id="otp-email" name="admin_email" type="email" value="roshabbhandari1334@gmail.com" placeholder="Enter your email" required class="flex-1 bg-[#121110] border border-white/10 focus:border-[#E85D2A] rounded-xl px-3.5 py-2.5 text-xs text-white outline-none transition-colors" />
+        <button id="send-otp-btn" type="button" onclick="sendOtp()" class="px-4 py-2.5 rounded-xl bg-[#E85D2A] hover:opacity-90 active:scale-[0.98] text-xs font-semibold whitespace-nowrap transition-all disabled:opacity-50 disabled:cursor-not-allowed">Send OTP</button>
       </div>
-      <div id="otp-verify-row" class="hidden space-y-2.5 transition-all">
+      <div id="otp-verify-row" class="hidden space-y-3 pt-1">
         <div class="flex gap-2">
           <input id="otp-code" type="text" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="••••••" class="flex-1 bg-[#121110] border border-white/10 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-center text-base font-mono tracking-[0.35em] outline-none transition-colors" />
-          <button id="verify-otp-btn" type="button" onclick="verifyOtp()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-xs font-semibold whitespace-nowrap transition-all disabled:opacity-50">Verify</button>
+          <button id="verify-otp-btn" type="button" onclick="verifyOtp()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-xs font-semibold whitespace-nowrap transition-all disabled:opacity-50">Verify &amp; Login</button>
         </div>
-        <button type="submit" class="w-full py-2.5 rounded-xl bg-[#E85D2A] font-semibold text-xs">Login as Admin</button>
       </div>
       <div id="otp-status" class="hidden text-xs px-3 py-2 rounded-lg border"></div>
     </form>
-  </div>
   </div>
 </div>
 
