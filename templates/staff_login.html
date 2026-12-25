@@ -76,16 +76,18 @@ async function sendOtp() {
       headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
       body: JSON.stringify({ email, purpose: 'staff_verify' })
     });
-    const data = await res.json();
+    const text = await res.text();
+    let data = {};
+    try { data = JSON.parse(text); } catch {}
     if (res.ok && data.ok) {
       document.getElementById('otp-verify-row').classList.remove('hidden');
       document.getElementById('otp-code').focus();
       showOtpStatus(data.message || 'Verification code sent!', false);
       startCooldown(30);
     } else {
-      showOtpStatus(data.error || 'Failed to send code.', true);
+      showOtpStatus(data.error || `Server error (${res.status}). Please try again.`, true);
       btn.disabled = false;
-      btn.textContent = 'Send Code';
+      btn.textContent = 'Send OTP';
     }
   } catch (e) {
     showOtpStatus('Network error while sending code.', true);
