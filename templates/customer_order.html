@@ -48,12 +48,6 @@
         <input id="authPassword" type="password" name="password" placeholder="Password" required class="w-full bg-[#FAF8F5] border border-[#E7E1D5] focus:border-[#E85D2A] rounded-xl px-3 py-2.5 pr-12 text-xs outline-none transition" />
         <button type="button" onclick="toggleAuthPass()" id="togglePassBtn" class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-[#6E685F]">Show</button>
       </div>
-      <div class="flex gap-2">
-        <input id="authOtpCode" type="text" maxlength="6" inputmode="numeric" placeholder="6-digit Email OTP" class="flex-1 bg-[#FAF8F5] border border-[#E7E1D5] focus:border-[#E85D2A] rounded-xl px-3 py-2 text-xs tracking-widest outline-none transition" />
-        <button type="button" id="authSendOtpBtn" onclick="sendGuestOtp()" class="px-3 py-2 rounded-xl bg-[#EFECE5] text-[#181615] text-xs font-semibold whitespace-nowrap">Send OTP</button>
-        <button type="button" id="authVerifyOtpBtn" onclick="verifyGuestOtp()" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold whitespace-nowrap">Verify</button>
-      </div>
-      <p id="authOtpMsg" class="hidden text-[11px]"></p>
       <button type="submit" id="authSubmitBtn" class="w-full py-2.5 rounded-xl bg-[#E85D2A] text-white text-xs font-semibold hover:opacity-90 transition">Create Account</button>
     </form>
   </div>
