@@ -303,7 +303,10 @@ def customer_auth_view(request):
 @require_POST
 def place_order_view(request):
     rest = Restaurant.objects.first()
-    table_num = int(request.POST.get("table_number", 1))
+    try:
+        table_num = int(request.POST.get("table_number", 1))
+    except (TypeError, ValueError):
+        table_num = 1
     table = get_object_or_404(RestaurantTable, restaurant=rest, table_number=table_num)
     cart_json = request.POST.get("cart_json", "[]")
     instructions = request.POST.get("special_instructions", "")
@@ -363,7 +366,10 @@ def place_order_view(request):
 @require_POST
 def call_waiter_view(request):
     rest = Restaurant.objects.first()
-    table_num = int(request.POST.get("table_number", 1))
+    try:
+        table_num = int(request.POST.get("table_number", 1))
+    except (TypeError, ValueError):
+        table_num = 1
     req_type = request.POST.get("request_type", "WAITER")
     table = get_object_or_404(RestaurantTable, restaurant=rest, table_number=table_num)
     ServiceRequest.objects.create(restaurant=rest, table=table, request_type=req_type)
@@ -382,7 +388,10 @@ def call_waiter_view(request):
 @require_POST
 def submit_review_view(request):
     rest = Restaurant.objects.first()
-    table_num = int(request.POST.get("table_number", 1))
+    try:
+        table_num = int(request.POST.get("table_number", 1))
+    except (TypeError, ValueError):
+        table_num = 1
     rating = int(request.POST.get("rating", 5))
     comment = request.POST.get("comment", "").strip()
     if comment:
@@ -734,7 +743,13 @@ def staff_logout_view(request):
 def kitchen_view(request):
     ensure_seed()
     rest = get_user_restaurant(request.user)
-    orders = Order.objects.filter(restaurant=rest).exclude(status__in=["COMPLETED", "REJECTED"]).order_by("-created_at")
+    orders = (
+        Order.objects.filter(restaurant=rest)
+        .exclude(status__in=["COMPLETED", "REJECTED"])
+        .select_related("table")
+        .prefetch_related("items")
+        .order_by("-created_at")
+    )
     return render(request, "kitchen.html", {"orders": orders, "restaurant": rest})
 
 
