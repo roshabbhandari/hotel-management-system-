@@ -393,7 +393,7 @@ class HotelPlatformTests(TestCase):
         u = User.objects.create_user(username="pending_waiter", password="pw")
         StaffProfile.objects.create(user=u, restaurant=self.rest, is_approved=False)
         resp = self.client.post("/staff-login/", {"username": "pending_waiter", "password": "pw"})
-        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.status_code, 403)
         self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_hotel_booking_folio_and_integrated_checkout(self):
@@ -468,3 +468,41 @@ class HotelPlatformTests(TestCase):
         ing.refresh_from_db()
         self.assertEqual(ing.stock_qty, 4.5)
         self.assertEqual(StockMovement.objects.filter(ingredient=ing, reason="ORDER_CONSUMPTION").count(), 1)
+
+    def test_email_login_and_remember_me(self):
+        self.admin_user.email = "owner@hotel.local"
+        self.admin_user.set_password("pw")
+        self.admin_user.save(update_fields=["email", "password"])
+        resp = self.client.post("/staff-login/", {
+            "username": "owner@hotel.local",
+            "password": "pw",
+            "remember_me": "1",
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertGreater(self.client.session.get_expiry_age(), 86400)
+
+    def test_login_rate_limiting(self):
+        from django.core.cache import cache
+        cache.clear()
+        for _ in range(5):
+            r = self.client.post("/staff-login/", {"username": "victim", "password": "wrong"})
+            self.assertEqual(r.status_code, 200)
+        locked = self.client.post("/staff-login/", {"username": "victim", "password": "wrong"})
+        self.assertEqual(locked.status_code, 429)
+
+    def test_forgot_password_recovery_flow(self):
+        from .models import EmailOTP
+        self.admin_user.email = "recover@hotel.local"
+        self.admin_user.save(update_fields=["email"])
+        req = self.client.post("/forgot-password/", {"step": "request", "email": "recover@hotel.local"})
+        self.assertEqual(req.status_code, 200)
+        otp = EmailOTP.objects.get(email="recover@hotel.local", purpose="password_reset", is_used=False)
+        reset = self.client.post("/forgot-password/", {
+            "step": "reset",
+            "email": "recover@hotel.local",
+            "code": otp.code,
+            "new_password": "new_secure_password",
+        })
+        self.assertEqual(reset.status_code, 302)
+        self.admin_user.refresh_from_db()
+        self.assertTrue(self.admin_user.check_password("new_secure_password"))

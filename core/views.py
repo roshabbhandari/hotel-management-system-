@@ -731,24 +731,110 @@ def order_receipt_view(request, order_id):
 
 
 def staff_login_view(request):
+    from django.core.cache import cache
     ensure_seed()
     if request.user.is_authenticated and request.method == "GET":
         return redirect(request.GET.get("next", "/admin-panel/"))
     if request.method == "POST":
-        user = authenticate(
-            request,
-            username=request.POST.get("username"),
-            password=request.POST.get("password"),
-        )
+        ident = (request.POST.get("username") or "").strip()
+        password = request.POST.get("password") or ""
+        ip = request.META.get("REMOTE_ADDR", "unknown")
+        rate_key = f"login_fail:{ip}:{ident.lower()}"
+        if cache.get(rate_key, 0) >= 5:
+            messages.error(request, "Too many failed login attempts. Please wait 15 minutes or reset your password.")
+            return render(request, "staff_login.html", status=429)
+
+        lookup_username = ident
+        if "@" in ident:
+            matched = User.objects.filter(email__iexact=ident).first()
+            if matched:
+                lookup_username = matched.username
+
+        user = authenticate(request, username=lookup_username, password=password)
         if user:
             profile = getattr(user, "staff_profile", None)
+            if not user.is_active:
+                messages.error(request, "This account is inactive.")
+                return render(request, "staff_login.html", status=403)
             if profile and not profile.is_approved:
                 messages.error(request, "Your staff account is pending Admin approval.")
-                return render(request, "staff_login.html")
+                return render(request, "staff_login.html", status=403)
+            if profile and profile.restaurant.is_suspended:
+                messages.error(request, "This business account is currently suspended.")
+                return render(request, "staff_login.html", status=403)
+            cache.delete(rate_key)
             login(request, user)
+            if request.POST.get("remember_me") == "1":
+                request.session.set_expiry(60 * 60 * 24 * 30)
+            else:
+                request.session.set_expiry(0)
+            AuditLog.objects.create(
+                restaurant=profile.restaurant if profile else None,
+                user=user,
+                action="STAFF_LOGIN",
+                detail=f"IP {ip}",
+            )
             return redirect(request.GET.get("next", "/admin-panel/"))
-        messages.error(request, "Invalid username or password.")
+
+        fails = cache.get(rate_key, 0) + 1
+        cache.set(rate_key, fails, timeout=900)
+        AuditLog.objects.create(action="STAFF_LOGIN_FAILED", detail=f"ident={ident} IP={ip}")
+        messages.error(request, "Invalid credentials.")
     return render(request, "staff_login.html")
+
+
+def forgot_password_view(request):
+    if request.method == "POST":
+        step = request.POST.get("step", "request")
+        email = (request.POST.get("email") or "").strip().lower()
+        if step == "request":
+            user = User.objects.filter(email__iexact=email).first()
+            if user and email:
+                EmailOTP.objects.filter(email=email, purpose="password_reset", is_used=False).update(is_used=True)
+                code = f"{secrets.randbelow(900000) + 100000}"
+                EmailOTP.objects.create(
+                    email=email,
+                    code=code,
+                    purpose="password_reset",
+                    expires_at=timezone.now() + timedelta(minutes=10),
+                )
+                try:
+                    send_mail(
+                        "Password Recovery Code — Hotel Management System",
+                        f"Your 6-digit password recovery code is: {code}\nExpires in 10 minutes.",
+                        settings.DEFAULT_FROM_EMAIL,
+                        [email],
+                        fail_silently=True,
+                    )
+                except Exception:
+                    pass
+            messages.success(request, "If an account with that email exists, a 6-digit recovery code has been sent.")
+            return render(request, "forgot_password.html", {"step": "verify", "email": email})
+        elif step == "reset":
+            code = (request.POST.get("code") or "").strip()
+            new_pw = request.POST.get("new_password") or ""
+            otp = EmailOTP.objects.filter(email=email, purpose="password_reset", is_used=False).order_by("-created_at").first()
+            if not otp or not otp.is_valid():
+                messages.error(request, "Invalid or expired recovery code.")
+                return render(request, "forgot_password.html", {"step": "verify", "email": email})
+            if not hmac.compare_digest(otp.code, code):
+                otp.attempts += 1
+                otp.save(update_fields=["attempts"])
+                messages.error(request, "Incorrect recovery code.")
+                return render(request, "forgot_password.html", {"step": "verify", "email": email})
+            if len(new_pw) < 6:
+                messages.error(request, "Password must be at least 6 characters.")
+                return render(request, "forgot_password.html", {"step": "verify", "email": email})
+            user = User.objects.filter(email__iexact=email).first()
+            if user:
+                user.set_password(new_pw)
+                user.save()
+                otp.is_used = True
+                otp.save(update_fields=["is_used"])
+                AuditLog.objects.create(user=user, action="PASSWORD_RESET", detail=f"Email {email}")
+                messages.success(request, "Password updated! Please sign in.")
+                return redirect("/staff-login/")
+    return render(request, "forgot_password.html", {"step": "request"})
 
 
 def staff_logout_view(request):

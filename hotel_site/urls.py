@@ -35,6 +35,7 @@ urlpatterns = [
     path('confirm-payment/<int:order_id>/', views.confirm_payment_view, name='confirm_payment'),
     path('order/receipt/<int:order_id>/', views.order_receipt_view, name='order_receipt'),
     path('staff-login/', views.staff_login_view, name='staff_login'),
+    path('forgot-password/', views.forgot_password_view, name='forgot_password'),
     path('staff-logout/', views.staff_logout_view, name='staff_logout'),
     path('kitchen/', views.kitchen_view, name='kitchen'),
     path('kitchen/order/<int:order_id>/', views.update_order_status_view, name='update_order_status'),

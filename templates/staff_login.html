@@ -2,19 +2,52 @@
 {% block title %}Staff Sign In — Hotel Management System{% endblock %}
 {% block content %}
 <div class="min-h-screen flex items-center justify-center p-6">
-  <form method="post" class="w-full max-w-sm rounded-2xl bg-[#181614] border border-white/10 p-6 space-y-4 shadow-xl">
+  <form id="staffLoginForm" method="post" class="w-full max-w-sm rounded-2xl bg-[#181614] border border-white/10 p-6 space-y-4 shadow-2xl">
     {% csrf_token %}
     <div>
-      <h1 class="text-xl font-bold">Staff Sign In</h1>
+      <p class="text-[11px] font-semibold uppercase tracking-widest text-[#E85D2A]">Hospitality Portal</p>
+      <h1 class="text-xl font-bold mt-0.5">Staff Sign In</h1>
+      <p class="text-xs text-white/55 mt-1">Sign in with your username or email</p>
     </div>
+
     {% if messages %}
       {% for m in messages %}
-        <p class="text-xs text-[#E85D2A]">{{ m }}</p>
+        <p class="text-xs px-3 py-2 rounded-xl border {% if m.tags == 'success' %}bg-emerald-500/10 border-emerald-500/25 text-emerald-300{% else %}bg-red-500/10 border-red-500/25 text-red-300{% endif %}">{{ m }}</p>
       {% endfor %}
     {% endif %}
-    <input name="username" placeholder="Username" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm outline-none" />
-    <input type="password" name="password" placeholder="Password" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm outline-none" />
-    <button type="submit" class="w-full py-3 rounded-xl bg-[#E85D2A] font-semibold text-sm">Sign In</button>
+
+    <div class="space-y-3">
+      <input name="username" placeholder="Username or Email" autocomplete="username" required class="w-full bg-[#121110] border border-white/10 focus:border-[#E85D2A] rounded-xl px-3.5 py-2.5 text-sm outline-none transition" />
+      <div class="relative">
+        <input id="loginPassword" type="password" name="password" placeholder="Password" autocomplete="current-password" required class="w-full bg-[#121110] border border-white/10 focus:border-[#E85D2A] rounded-xl px-3.5 py-2.5 pr-14 text-sm outline-none transition" />
+        <button type="button" onclick="togglePass()" id="togglePassBtn" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-white/55 hover:text-white">Show</button>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between text-xs">
+      <label class="flex items-center gap-2 text-white/70 cursor-pointer">
+        <input type="checkbox" name="remember_me" value="1" class="rounded border-white/20 bg-[#121110]" />
+        <span>Remember me (30 days)</span>
+      </label>
+      <a href="/forgot-password/" class="text-[#E85D2A] hover:underline font-medium">Forgot password?</a>
+    </div>
+
+    <button id="loginSubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-[#E85D2A] hover:opacity-90 active:scale-[0.99] font-semibold text-sm transition">Sign In</button>
   </form>
 </div>
+
+<script>
+function togglePass() {
+  const inp = document.getElementById('loginPassword');
+  const btn = document.getElementById('togglePassBtn');
+  const show = inp.type === 'password';
+  inp.type = show ? 'text' : 'password';
+  btn.textContent = show ? 'Hide' : 'Show';
+}
+document.getElementById('staffLoginForm')?.addEventListener('submit', () => {
+  const btn = document.getElementById('loginSubmitBtn');
+  btn.disabled = true;
+  btn.textContent = 'Signing in...';
+});
+</script>
 {% endblock %}
