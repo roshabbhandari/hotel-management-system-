@@ -178,9 +178,9 @@ class HotelPlatformTests(TestCase):
         self.client.post("/", {"name": "Raj", "restaurant_name": "Taj", "email": "raj@taj.in"})
         self.assertEqual(DemoInquiry.objects.count(), 1)
 
-        # Expo reset (requires Admin)
+        # Expo reset (requires Admin + POST)
         self.client.force_login(self.admin_user)
-        res_expo = self.client.get("/expo/reset/")
+        res_expo = self.client.post("/expo/reset/")
         self.assertEqual(res_expo.status_code, 302)
         self.assertTrue(Restaurant.objects.filter(slug="zaika-expo", is_demo=True).exists())
 
@@ -380,9 +380,12 @@ class HotelPlatformTests(TestCase):
         self.assertEqual(resp.status_code, 403)
 
     def test_expo_reset_requires_admin(self):
-        resp = self.client.get("/expo/reset/")
+        resp = self.client.post("/expo/reset/")
         self.assertEqual(resp.status_code, 302)
         self.assertIn("/staff-login/", resp["Location"])
+        self.client.force_login(self.admin_user)
+        get_resp = self.client.get("/expo/reset/")
+        self.assertEqual(get_resp.status_code, 405)
 
     def test_staff_approval_enforced_on_login(self):
         from django.contrib.auth.models import User
@@ -460,6 +463,8 @@ class HotelPlatformTests(TestCase):
         order = Order.objects.create(restaurant=self.rest, table=self.table, status="READY")
         OrderItem.objects.create(order=order, menu_item=self.item, item_name=self.item.name, quantity=2, unit_price=self.item.price)
         self.client.post(f"/kitchen/order/{order.id}/", {"status": "COMPLETED"})
+        # Repeated completion must NOT deduct again (idempotency)
+        self.client.post(f"/kitchen/order/{order.id}/", {"status": "COMPLETED"})
         ing.refresh_from_db()
         self.assertEqual(ing.stock_qty, 4.5)
-        self.assertTrue(StockMovement.objects.filter(ingredient=ing, reason="ORDER_CONSUMPTION").exists())
+        self.assertEqual(StockMovement.objects.filter(ingredient=ing, reason="ORDER_CONSUMPTION").count(), 1)

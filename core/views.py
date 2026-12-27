@@ -180,6 +180,7 @@ def register_restaurant_view(request):
 
 
 @role_required("ADMIN")
+@require_POST
 def expo_reset_view(request):
     demo_rest, _ = Restaurant.objects.get_or_create(
         slug="zaika-expo",
@@ -778,19 +779,25 @@ def update_order_status_view(request, order_id):
     order.save()
     if order.status == "COMPLETED":
         with transaction.atomic():
-            for oi in order.items.select_related("menu_item").all():
-                if oi.menu_item:
-                    for ri in oi.menu_item.recipe_items.select_related("ingredient").all():
-                        deduct = round(ri.quantity_required * oi.quantity, 4)
-                        ing = ri.ingredient
-                        ing.stock_qty = round(max(0.0, ing.stock_qty - deduct), 4)
-                        ing.save(update_fields=["stock_qty"])
-                        StockMovement.objects.create(
-                            ingredient=ing,
-                            change_qty=-deduct,
-                            reason="ORDER_CONSUMPTION",
-                            note=f"Order #{order.id} ({oi.quantity}x {oi.item_name})",
-                        )
+            locked_order = Order.objects.select_for_update().get(id=order.id)
+            already_deducted = StockMovement.objects.filter(
+                reason="ORDER_CONSUMPTION",
+                note__startswith=f"Order #{locked_order.id} ",
+            ).exists()
+            if not already_deducted:
+                for oi in locked_order.items.select_related("menu_item").all():
+                    if oi.menu_item:
+                        for ri in oi.menu_item.recipe_items.select_related("ingredient").all():
+                            deduct = round(ri.quantity_required * oi.quantity, 4)
+                            ing = Ingredient.objects.select_for_update().get(id=ri.ingredient_id)
+                            ing.stock_qty = round(max(0.0, ing.stock_qty - deduct), 4)
+                            ing.save(update_fields=["stock_qty"])
+                            StockMovement.objects.create(
+                                ingredient=ing,
+                                change_qty=-deduct,
+                                reason="ORDER_CONSUMPTION",
+                                note=f"Order #{locked_order.id} ({oi.quantity}x {oi.item_name})",
+                            )
     broadcast_event(order.restaurant.slug, {"type": "ORDER_UPDATED", "order_id": order.id, "status": order.status})
     return redirect("/kitchen/")
 
