@@ -178,7 +178,8 @@ class HotelPlatformTests(TestCase):
         self.client.post("/", {"name": "Raj", "restaurant_name": "Taj", "email": "raj@taj.in"})
         self.assertEqual(DemoInquiry.objects.count(), 1)
 
-        # Expo reset
+        # Expo reset (requires Admin)
+        self.client.force_login(self.admin_user)
         res_expo = self.client.get("/expo/reset/")
         self.assertEqual(res_expo.status_code, 302)
         self.assertTrue(Restaurant.objects.filter(slug="zaika-expo", is_demo=True).exists())
@@ -377,3 +378,88 @@ class HotelPlatformTests(TestCase):
         order = Order.objects.create(restaurant=self.rest, table=self.table, subtotal=100, total_amount=100)
         resp = self.client.get(f"/order/receipt/{order.id}/")
         self.assertEqual(resp.status_code, 403)
+
+    def test_expo_reset_requires_admin(self):
+        resp = self.client.get("/expo/reset/")
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn("/staff-login/", resp["Location"])
+
+    def test_staff_approval_enforced_on_login(self):
+        from django.contrib.auth.models import User
+        from .models import StaffProfile
+        u = User.objects.create_user(username="pending_waiter", password="pw")
+        StaffProfile.objects.create(user=u, restaurant=self.rest, is_approved=False)
+        resp = self.client.post("/staff-login/", {"username": "pending_waiter", "password": "pw"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_hotel_booking_folio_and_integrated_checkout(self):
+        from datetime import date, timedelta
+        from .models import FolioCharge, Room, RoomBooking, RoomCategory, RoomFolio
+        self.client.force_login(self.admin_user)
+        cat = RoomCategory.objects.create(restaurant=self.rest, name="Deluxe", base_price=3000)
+        room = Room.objects.create(restaurant=self.rest, category=cat, room_number="201")
+        ci = date.today()
+        co = ci + timedelta(days=2)
+
+        # Book room
+        self.client.post("/admin-panel/rooms/", {
+            "action": "book_room",
+            "room_id": room.id,
+            "guest_name": "Aarav",
+            "check_in_date": ci.isoformat(),
+            "check_out_date": co.isoformat(),
+        })
+        self.assertEqual(RoomBooking.objects.filter(room=room).count(), 1)
+        booking = RoomBooking.objects.get(room=room)
+
+        # Double-booking same dates must be blocked
+        self.client.post("/admin-panel/rooms/", {
+            "action": "book_room",
+            "room_id": room.id,
+            "guest_name": "Duplicate",
+            "check_in_date": ci.isoformat(),
+            "check_out_date": co.isoformat(),
+        })
+        self.assertEqual(RoomBooking.objects.filter(room=room).count(), 1)
+
+        # Check in
+        self.client.post(f"/admin-panel/bookings/{booking.id}/action/", {"action": "CHECK_IN"})
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, "CHECKED_IN")
+
+        # Transfer restaurant order to room folio
+        order = Order.objects.create(restaurant=self.rest, table=self.table, total_amount=500, payment_status="UNPAID")
+        self.client.post(f"/admin-panel/folio/{booking.id}/", {"action": "transfer_order", "order_id": order.id})
+        self.assertEqual(FolioCharge.objects.filter(order=order).count(), 1)
+
+        # Pay full balance and check out
+        folio = RoomFolio.objects.get(booking=booking)
+        self.client.post(f"/admin-panel/folio/{booking.id}/", {"action": "add_payment", "amount": str(folio.balance_due), "method": "CASH"})
+        self.client.post(f"/admin-panel/bookings/{booking.id}/action/", {"action": "CHECK_OUT"})
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, "CHECKED_OUT")
+
+    def test_inventory_purchase_and_order_consumption(self):
+        from .models import Ingredient, OrderItem, RecipeItem, StockMovement
+        self.client.force_login(self.admin_user)
+        ing = Ingredient.objects.create(restaurant=self.rest, name="Paneer", unit="kg", stock_qty=0)
+        RecipeItem.objects.create(menu_item=self.item, ingredient=ing, quantity_required=0.25)
+
+        # Purchase 5 kg
+        self.client.post("/admin-panel/inventory/", {
+            "action": "purchase",
+            "ingredient_id": ing.id,
+            "quantity": "5",
+            "total_cost": "1500",
+        })
+        ing.refresh_from_db()
+        self.assertEqual(ing.stock_qty, 5.0)
+
+        # Complete an order of 2x item -> deducts 0.5 kg
+        order = Order.objects.create(restaurant=self.rest, table=self.table, status="READY")
+        OrderItem.objects.create(order=order, menu_item=self.item, item_name=self.item.name, quantity=2, unit_price=self.item.price)
+        self.client.post(f"/kitchen/order/{order.id}/", {"status": "COMPLETED"})
+        ing.refresh_from_db()
+        self.assertEqual(ing.stock_qty, 4.5)
+        self.assertTrue(StockMovement.objects.filter(ingredient=ing, reason="ORDER_CONSUMPTION").exists())

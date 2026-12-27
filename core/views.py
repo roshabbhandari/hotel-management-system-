@@ -31,17 +31,28 @@ from .models import (
     DemoInquiry,
     EmailOTP,
     Expense,
+    FolioCharge,
+    FolioPayment,
+    Ingredient,
     MenuCategory,
     MenuItem,
     Order,
     OrderItem,
     PaymentTransaction,
+    PurchaseOrder,
+    RecipeItem,
     Reservation,
     Restaurant,
     RestaurantTable,
     Review,
+    Room,
+    RoomBooking,
+    RoomCategory,
+    RoomFolio,
     ServiceRequest,
     StaffProfile,
+    StockMovement,
+    Supplier,
 )
 
 
@@ -168,6 +179,7 @@ def register_restaurant_view(request):
     return render(request, "register_restaurant.html")
 
 
+@role_required("ADMIN")
 def expo_reset_view(request):
     demo_rest, _ = Restaurant.objects.get_or_create(
         slug="zaika-expo",
@@ -728,6 +740,10 @@ def staff_login_view(request):
             password=request.POST.get("password"),
         )
         if user:
+            profile = getattr(user, "staff_profile", None)
+            if profile and not profile.is_approved:
+                messages.error(request, "Your staff account is pending Admin approval.")
+                return render(request, "staff_login.html")
             login(request, user)
             return redirect(request.GET.get("next", "/admin-panel/"))
         messages.error(request, "Invalid username or password.")
@@ -760,6 +776,21 @@ def update_order_status_view(request, order_id):
     order = get_object_or_404(Order, id=order_id, restaurant=rest)
     order.status = request.POST.get("status", order.status)
     order.save()
+    if order.status == "COMPLETED":
+        with transaction.atomic():
+            for oi in order.items.select_related("menu_item").all():
+                if oi.menu_item:
+                    for ri in oi.menu_item.recipe_items.select_related("ingredient").all():
+                        deduct = round(ri.quantity_required * oi.quantity, 4)
+                        ing = ri.ingredient
+                        ing.stock_qty = round(max(0.0, ing.stock_qty - deduct), 4)
+                        ing.save(update_fields=["stock_qty"])
+                        StockMovement.objects.create(
+                            ingredient=ing,
+                            change_qty=-deduct,
+                            reason="ORDER_CONSUMPTION",
+                            note=f"Order #{order.id} ({oi.quantity}x {oi.item_name})",
+                        )
     broadcast_event(order.restaurant.slug, {"type": "ORDER_UPDATED", "order_id": order.id, "status": order.status})
     return redirect("/kitchen/")
 
@@ -1201,3 +1232,243 @@ def verify_otp_view(request):
     otp.save(update_fields=["is_used"])
     request.session["otp_verified_email"] = email
     return JsonResponse({"ok": True, "verified": True, "message": "Email verified successfully."})
+
+
+# --- HOTEL MANAGEMENT, ROOM FOLIOS & INVENTORY ---
+
+@role_required("ADMIN")
+def hotel_rooms_view(request):
+    from datetime import date
+    rest = get_user_restaurant(request.user)
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "add_category":
+            RoomCategory.objects.create(
+                restaurant=rest,
+                name=request.POST.get("name", "Standard").strip(),
+                base_price=float(request.POST.get("base_price", 2500)),
+                max_guests=int(request.POST.get("max_guests", 2)),
+                description=request.POST.get("description", "").strip(),
+            )
+            messages.success(request, "Room category added.")
+        elif action == "add_room":
+            cat = get_object_or_404(RoomCategory, id=request.POST.get("category_id"), restaurant=rest)
+            Room.objects.create(
+                restaurant=rest,
+                category=cat,
+                room_number=request.POST.get("room_number", "").strip(),
+                floor=request.POST.get("floor", "1").strip(),
+            )
+            messages.success(request, "Room added.")
+        elif action == "room_status":
+            rm = get_object_or_404(Room, id=request.POST.get("room_id"), restaurant=rest)
+            rm.status = request.POST.get("status", rm.status)
+            rm.save(update_fields=["status"])
+            messages.success(request, f"Room {rm.room_number} marked {rm.status}.")
+        elif action == "book_room":
+            rm = get_object_or_404(Room, id=request.POST.get("room_id"), restaurant=rest)
+            ci = date.fromisoformat(request.POST.get("check_in_date"))
+            co = date.fromisoformat(request.POST.get("check_out_date"))
+            if co <= ci:
+                messages.error(request, "Check-out date must be after check-in date.")
+                return redirect("/admin-panel/rooms/")
+            with transaction.atomic():
+                overlap = RoomBooking.objects.select_for_update().filter(
+                    room=rm,
+                    status__in=["RESERVED", "CHECKED_IN"],
+                    check_in_date__lt=co,
+                    check_out_date__gt=ci,
+                ).exists()
+                if overlap:
+                    messages.error(request, f"Room {rm.room_number} is already booked for those dates.")
+                    return redirect("/admin-panel/rooms/")
+                RoomBooking.objects.create(
+                    restaurant=rest,
+                    room=rm,
+                    guest_name=request.POST.get("guest_name", "").strip() or "Walk-in Guest",
+                    guest_email=request.POST.get("guest_email", "").strip(),
+                    guest_phone=request.POST.get("guest_phone", "").strip(),
+                    check_in_date=ci,
+                    check_out_date=co,
+                    is_walkin=request.POST.get("is_walkin") == "1",
+                )
+                messages.success(request, f"Booking created for Room {rm.room_number}.")
+        return redirect("/admin-panel/rooms/")
+
+    categories = RoomCategory.objects.filter(restaurant=rest)
+    rooms = Room.objects.filter(restaurant=rest).select_related("category").order_by("room_number")
+    bookings = RoomBooking.objects.filter(restaurant=rest).select_related("room", "room__category").order_by("-created_at")[:30]
+    return render(request, "hotel_rooms.html", {
+        "restaurant": rest,
+        "categories": categories,
+        "rooms": rooms,
+        "bookings": bookings,
+    })
+
+
+@role_required("ADMIN")
+@require_POST
+def hotel_booking_action_view(request, booking_id):
+    rest = get_user_restaurant(request.user)
+    booking = get_object_or_404(RoomBooking, id=booking_id, restaurant=rest)
+    action = request.POST.get("action")
+    with transaction.atomic():
+        if action == "CHECK_IN" and booking.status == "RESERVED":
+            nights = max(1, (booking.check_out_date - booking.check_in_date).days)
+            room_total = round(nights * booking.room.category.base_price, 2)
+            tax = round(room_total * rest.tax_rate, 2)
+            booking.status = "CHECKED_IN"
+            booking.save(update_fields=["status"])
+            booking.room.status = "OCCUPIED"
+            booking.room.save(update_fields=["status"])
+            folio, _ = RoomFolio.objects.get_or_create(
+                booking=booking,
+                defaults={"room_charges": room_total, "tax_amount": tax},
+            )
+            if not folio.charges.filter(charge_type="ROOM").exists():
+                FolioCharge.objects.create(
+                    folio=folio,
+                    charge_type="ROOM",
+                    description=f"Room {booking.room.room_number} ({nights} night(s))",
+                    amount=room_total,
+                )
+            messages.success(request, f"Checked in {booking.guest_name} to Room {booking.room.room_number}.")
+        elif action == "CHECK_OUT" and booking.status == "CHECKED_IN":
+            folio = getattr(booking, "folio", None)
+            if folio and folio.balance_due > 0:
+                messages.error(request, f"Cannot check out: ₹{folio.balance_due} balance due.")
+                return redirect(f"/admin-panel/folio/{booking.id}/")
+            booking.status = "CHECKED_OUT"
+            booking.save(update_fields=["status"])
+            booking.room.status = "CLEANING"
+            booking.room.save(update_fields=["status"])
+            if folio:
+                folio.status = "SETTLED"
+                folio.save(update_fields=["status"])
+            messages.success(request, f"Checked out {booking.guest_name}. Room {booking.room.room_number} marked for cleaning.")
+        elif action == "CANCEL" and booking.status == "RESERVED":
+            booking.status = "CANCELLED"
+            booking.save(update_fields=["status"])
+            messages.success(request, f"Booking #{booking.id} cancelled.")
+    return redirect("/admin-panel/rooms/")
+
+
+@role_required("ADMIN")
+def room_folio_view(request, booking_id):
+    rest = get_user_restaurant(request.user)
+    booking = get_object_or_404(RoomBooking, id=booking_id, restaurant=rest)
+    folio, _ = RoomFolio.objects.get_or_create(booking=booking)
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "add_service":
+            amt = float(request.POST.get("amount", 0))
+            desc = request.POST.get("description", "Room Service").strip()
+            if amt > 0:
+                with transaction.atomic():
+                    FolioCharge.objects.create(folio=folio, charge_type="SERVICE", description=desc, amount=amt)
+                    folio.service_charges = round(folio.service_charges + amt, 2)
+                    folio.save(update_fields=["service_charges"])
+                messages.success(request, f"Added service charge ₹{amt}.")
+        elif action == "transfer_order":
+            order = get_object_or_404(Order, id=request.POST.get("order_id"), restaurant=rest)
+            if booking.status != "CHECKED_IN":
+                messages.error(request, "Can only transfer orders to a CHECKED_IN room.")
+            elif FolioCharge.objects.filter(order=order).exists():
+                messages.error(request, f"Order #{order.id} is already transferred to a folio.")
+            else:
+                with transaction.atomic():
+                    FolioCharge.objects.create(
+                        folio=folio,
+                        charge_type="RESTAURANT",
+                        description=f"Restaurant Order #{order.id}",
+                        amount=order.total_amount,
+                        order=order,
+                    )
+                    folio.restaurant_charges = round(folio.restaurant_charges + order.total_amount, 2)
+                    folio.save(update_fields=["restaurant_charges"])
+                    order.payment_status = "PAID"
+                    order.payment_method = f"ROOM_{booking.room.room_number}"
+                    order.save(update_fields=["payment_status", "payment_method"])
+                messages.success(request, f"Transferred Order #{order.id} (₹{order.total_amount}) to Room {booking.room.room_number}.")
+        elif action == "add_payment":
+            amt = float(request.POST.get("amount", 0))
+            method = request.POST.get("method", "CASH")
+            if amt > 0:
+                with transaction.atomic():
+                    FolioPayment.objects.create(folio=folio, amount=amt, method=method)
+                    folio.paid_amount = round(folio.paid_amount + amt, 2)
+                    if folio.balance_due <= 0:
+                        folio.status = "SETTLED"
+                    folio.save(update_fields=["paid_amount", "status"])
+                messages.success(request, f"Recorded payment of ₹{amt} ({method}).")
+        return redirect(f"/admin-panel/folio/{booking.id}/")
+
+    unpaid_orders = Order.objects.filter(restaurant=rest, payment_status="UNPAID").order_by("-created_at")[:20]
+    return render(request, "room_folio.html", {
+        "restaurant": rest,
+        "booking": booking,
+        "folio": folio,
+        "charges": folio.charges.all().order_by("-created_at"),
+        "payments": folio.payments.all().order_by("-created_at"),
+        "unpaid_orders": unpaid_orders,
+    })
+
+
+@role_required("ADMIN")
+def inventory_view(request):
+    rest = get_user_restaurant(request.user)
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "add_supplier":
+            Supplier.objects.create(
+                restaurant=rest,
+                name=request.POST.get("name", "").strip(),
+                phone=request.POST.get("phone", "").strip(),
+                email=request.POST.get("email", "").strip(),
+            )
+            messages.success(request, "Supplier added.")
+        elif action == "add_ingredient":
+            Ingredient.objects.create(
+                restaurant=rest,
+                name=request.POST.get("name", "").strip(),
+                unit=request.POST.get("unit", "kg").strip(),
+                stock_qty=float(request.POST.get("stock_qty", 0)),
+                reorder_level=float(request.POST.get("reorder_level", 5)),
+                cost_per_unit=float(request.POST.get("cost_per_unit", 0)),
+            )
+            messages.success(request, "Ingredient added.")
+        elif action == "purchase":
+            ing = get_object_or_404(Ingredient, id=request.POST.get("ingredient_id"), restaurant=rest)
+            sup = Supplier.objects.filter(id=request.POST.get("supplier_id"), restaurant=rest).first()
+            qty = float(request.POST.get("quantity", 0))
+            cost = float(request.POST.get("total_cost", 0))
+            if qty > 0:
+                with transaction.atomic():
+                    PurchaseOrder.objects.create(restaurant=rest, supplier=sup, ingredient=ing, quantity=qty, total_cost=cost, status="RECEIVED")
+                    ing.stock_qty = round(ing.stock_qty + qty, 4)
+                    ing.save(update_fields=["stock_qty"])
+                    StockMovement.objects.create(ingredient=ing, change_qty=qty, reason="PURCHASE", note=f"PO from {sup.name if sup else 'Direct'}")
+                messages.success(request, f"Added {qty} {ing.unit} of {ing.name}.")
+        elif action == "adjust":
+            ing = get_object_or_404(Ingredient, id=request.POST.get("ingredient_id"), restaurant=rest)
+            qty = float(request.POST.get("change_qty", 0))
+            reason = request.POST.get("reason", "ADJUSTMENT")
+            note = request.POST.get("note", "").strip()
+            with transaction.atomic():
+                ing.stock_qty = round(max(0.0, ing.stock_qty + qty), 4)
+                ing.save(update_fields=["stock_qty"])
+                StockMovement.objects.create(ingredient=ing, change_qty=qty, reason=reason, note=note)
+            messages.success(request, f"Stock adjusted for {ing.name}.")
+        return redirect("/admin-panel/inventory/")
+
+    ingredients = Ingredient.objects.filter(restaurant=rest).order_by("name")
+    low_stock = [i for i in ingredients if i.stock_qty <= i.reorder_level]
+    suppliers = Supplier.objects.filter(restaurant=rest)
+    movements = StockMovement.objects.filter(ingredient__restaurant=rest).select_related("ingredient").order_by("-created_at")[:30]
+    return render(request, "inventory.html", {
+        "restaurant": rest,
+        "ingredients": ingredients,
+        "low_stock": low_stock,
+        "suppliers": suppliers,
+        "movements": movements,
+    })

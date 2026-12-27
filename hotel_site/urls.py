@@ -47,6 +47,10 @@ urlpatterns = [
     path('admin-panel/analytics/', views.admin_analytics_view, name='admin_analytics'),
     path('admin-panel/print-qr/', views.print_qr_view, name='print_qr'),
     path('admin-panel/export-csv/', views.export_orders_csv, name='export_orders_csv'),
+    path('admin-panel/rooms/', views.hotel_rooms_view, name='hotel_rooms'),
+    path('admin-panel/bookings/<int:booking_id>/action/', views.hotel_booking_action_view, name='hotel_booking_action'),
+    path('admin-panel/folio/<int:booking_id>/', views.room_folio_view, name='room_folio'),
+    path('admin-panel/inventory/', views.inventory_view, name='inventory'),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
 handler400 = 'core.views.error_400'

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Hotel Rooms & Bookings — Hotel Management System{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto p-6 space-y-6">
+  <header class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
+    <div>
+      <h1 class="text-xl font-bold">Hotel Rooms &amp; Reservations</h1>
+      <p class="text-xs text-white/55">Categories, Rooms, Walk-ins, Check-in &amp; Check-out</p>
+    </div>
+    <div class="flex gap-2">
+      <a href="/admin-panel/" class="px-3.5 py-2 rounded-xl bg-white/10 text-xs font-semibold">Admin Panel</a>
+      <a href="/admin-panel/inventory/" class="px-3.5 py-2 rounded-xl bg-white/10 text-xs font-semibold">Inventory</a>
+    </div>
+  </header>
+
+  {% if messages %}
+    {% for m in messages %}
+      <p class="text-xs px-3 py-2 rounded-xl bg-[#E85D2A]/15 border border-[#E85D2A]/40 text-[#E85D2A]">{{ m }}</p>
+    {% endfor %}
+  {% endif %}
+
+  <div class="grid md:grid-cols-3 gap-4">
+    <form method="post" class="rounded-2xl bg-[#181614] border border-white/10 p-4 space-y-2.5">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_category" />
+      <h2 class="text-sm font-bold">Add Room Category</h2>
+      <input name="name" placeholder="Category (e.g. Deluxe)" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-xs" />
+      <input name="base_price" type="number" step="0.01" placeholder="Price per night (₹)" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-xs" />
+      <button class="w-full py-2 rounded-xl bg-[#E85D2A] text-xs font-semibold">Save Category</button>
+    </form>
+
+    <form method="post" class="rounded-2xl bg-[#181614] border border-white/10 p-4 space-y-2.5">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_room" />
+      <h2 class="text-sm font-bold">Add Room</h2>
+      <select name="category_id" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-xs">
+        {% for c in categories %}<option value="{{ c.id }}">{{ c.name }} (₹{{ c.base_price }})</option>{% endfor %}
+      </select>
+      <input name="room_number" placeholder="Room Number (e.g. 101)" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-xs" />
+      <button class="w-full py-2 rounded-xl bg-[#E85D2A] text-xs font-semibold">Add Room</button>
+    </form>
+
+    <form method="post" class="rounded-2xl bg-[#181614] border border-white/10 p-4 space-y-2.5">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="book_room" />
+      <h2 class="text-sm font-bold">New Booking / Walk-in</h2>
+      <select name="room_id" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-xs">
+        {% for r in rooms %}<option value="{{ r.id }}">Room {{ r.room_number }} · {{ r.category.name }}</option>{% endfor %}
+      </select>
+      <input name="guest_name" placeholder="Guest Name" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-xs" />
+      <div class="grid grid-cols-2 gap-2">
+        <input name="check_in_date" type="date" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-2 py-2 text-xs" />
+        <input name="check_out_date" type="date" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-2 py-2 text-xs" />
+      </div>
+      <button class="w-full py-2 rounded-xl bg-emerald-600 text-xs font-semibold">Create Booking</button>
+    </form>
+  </div>
+
+  <section class="rounded-2xl bg-[#181614] border border-white/10 p-5 space-y-3">
+    <h2 class="text-sm font-bold">Rooms ({{ rooms|length }})</h2>
+    <div class="grid sm:grid-cols-4 gap-3">
+      {% for r in rooms %}
+      <div class="rounded-xl bg-[#121110] border border-white/10 p-3 space-y-2">
+        <div class="flex justify-between text-xs font-bold"><span>Room {{ r.room_number }}</span><span class="text-[#E85D2A]">{{ r.status }}</span></div>
+        <p class="text-[11px] text-white/55">{{ r.category.name }} · ₹{{ r.category.base_price }}/night</p>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="rounded-2xl bg-[#181614] border border-white/10 p-5 space-y-3">
+    <h2 class="text-sm font-bold">Bookings</h2>
+    <div class="space-y-2">
+      {% for b in bookings %}
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#121110] border border-white/10 p-3 text-xs">
+        <div><span class="font-bold">#{{ b.id }} Room {{ b.room.room_number }}</span> · {{ b.guest_name }} ({{ b.check_in_date }} → {{ b.check_out_date }}) · <span class="text-[#E85D2A]">{{ b.status }}</span></div>
+        <div class="flex gap-2">
+          {% if b.status == 'RESERVED' %}
+            <form method="post" action="/admin-panel/bookings/{{ b.id }}/action/">{% csrf_token %}<input type="hidden" name="action" value="CHECK_IN" /><button class="px-3 py-1.5 rounded-lg bg-emerald-600 font-semibold">Check In</button></form>
+            <form method="post" action="/admin-panel/bookings/{{ b.id }}/action/">{% csrf_token %}<input type="hidden" name="action" value="CANCEL" /><button class="px-3 py-1.5 rounded-lg bg-white/10 font-semibold">Cancel</button></form>
+          {% elif b.status == 'CHECKED_IN' %}
+            <a href="/admin-panel/folio/{{ b.id }}/" class="px-3 py-1.5 rounded-lg bg-[#E85D2A] font-semibold">Room Folio</a>
+            <form method="post" action="/admin-panel/bookings/{{ b.id }}/action/">{% csrf_token %}<input type="hidden" name="action" value="CHECK_OUT" /><button class="px-3 py-1.5 rounded-lg bg-white/10 font-semibold">Check Out</button></form>
+          {% elif b.status == 'CHECKED_OUT' %}
+            <a href="/admin-panel/folio/{{ b.id }}/" class="px-3 py-1.5 rounded-lg bg-white/10 font-semibold">View Invoice</a>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

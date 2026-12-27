@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Inventory & Purchasing — Hotel Management System{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto p-6 space-y-6">
+  <header class="flex items-center justify-between pb-4 border-b border-white/10">
+    <div>
+      <h1 class="text-xl font-bold">Inventory &amp; Purchasing</h1>
+      <p class="text-xs text-white/55">Low-stock alerts: {{ low_stock|length }} item(s)</p>
+    </div>
+    <div class="flex gap-2">
+      <a href="/admin-panel/" class="px-3.5 py-2 rounded-xl bg-white/10 text-xs font-semibold">Admin Panel</a>
+      <a href="/admin-panel/rooms/" class="px-3.5 py-2 rounded-xl bg-white/10 text-xs font-semibold">Hotel Rooms</a>
+    </div>
+  </header>
+
+  <div class="grid md:grid-cols-3 gap-4">
+    <form method="post" class="rounded-2xl bg-[#181614] border border-white/10 p-4 space-y-2.5">
+      {% csrf_token %}<input type="hidden" name="action" value="add_ingredient" />
+      <h2 class="text-sm font-bold">Add Ingredient</h2>
+      <input name="name" placeholder="Name (e.g. Paneer)" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-xs" />
+      <div class="grid grid-cols-2 gap-2">
+        <input name="unit" placeholder="Unit (kg/L/pcs)" value="kg" class="w-full bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-xs" />
+        <input name="stock_qty" type="number" step="0.01" placeholder="Initial Qty" value="0" class="w-full bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-xs" />
+      </div>
+      <button class="w-full py-2 rounded-xl bg-[#E85D2A] text-xs font-semibold">Save Ingredient</button>
+    </form>
+
+    <form method="post" class="rounded-2xl bg-[#181614] border border-white/10 p-4 space-y-2.5">
+      {% csrf_token %}<input type="hidden" name="action" value="purchase" />
+      <h2 class="text-sm font-bold">Record Purchase</h2>
+      <select name="ingredient_id" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-xs">
+        {% for i in ingredients %}<option value="{{ i.id }}">{{ i.name }} ({{ i.stock_qty }} {{ i.unit }})</option>{% endfor %}
+      </select>
+      <input name="quantity" type="number" step="0.01" placeholder="Quantity" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-xs" />
+      <input name="total_cost" type="number" step="0.01" placeholder="Total Cost (₹)" value="0" class="w-full bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-xs" />
+      <button class="w-full py-2 rounded-xl bg-emerald-600 text-xs font-semibold">Receive Stock</button>
+    </form>
+
+    <form method="post" class="rounded-2xl bg-[#181614] border border-white/10 p-4 space-y-2.5">
+      {% csrf_token %}<input type="hidden" name="action" value="adjust" />
+      <h2 class="text-sm font-bold">Wastage / Adjustment</h2>
+      <select name="ingredient_id" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-xs">
+        {% for i in ingredients %}<option value="{{ i.id }}">{{ i.name }}</option>{% endfor %}
+      </select>
+      <input name="change_qty" type="number" step="0.01" placeholder="Change (-1.5 for wastage)" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-xs" />
+      <button class="w-full py-2 rounded-xl bg-white/15 text-xs font-semibold">Record Adjustment</button>
+    </form>
+  </div>
+
+  <section class="rounded-2xl bg-[#181614] border border-white/10 p-5 space-y-2">
+    <h2 class="text-sm font-bold">Stock Movements</h2>
+    {% for m in movements %}
+      <div class="flex justify-between text-xs border-b border-white/5 py-1.5"><span>{{ m.ingredient.name }} ({{ m.reason }}) — {{ m.note }}</span><span>{{ m.change_qty }}</span></div>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

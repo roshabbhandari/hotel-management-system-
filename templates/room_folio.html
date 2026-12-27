@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Room Folio #{{ booking.id }} — Hotel Management System{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto p-6 space-y-6">
+  <header class="flex items-center justify-between pb-4 border-b border-white/10">
+    <div>
+      <h1 class="text-xl font-bold">Room {{ booking.room.room_number }} Folio — {{ booking.guest_name }}</h1>
+      <p class="text-xs text-white/55">Total: ₹{{ folio.total_amount }} · Paid: ₹{{ folio.paid_amount }} · Balance Due: ₹{{ folio.balance_due }} ({{ folio.status }})</p>
+    </div>
+    <a href="/admin-panel/rooms/" class="px-3.5 py-2 rounded-xl bg-white/10 text-xs font-semibold">Back to Rooms</a>
+  </header>
+
+  {% if messages %}
+    {% for m in messages %}
+      <p class="text-xs px-3 py-2 rounded-xl bg-[#E85D2A]/15 border border-[#E85D2A]/40 text-[#E85D2A]">{{ m }}</p>
+    {% endfor %}
+  {% endif %}
+
+  <div class="grid md:grid-cols-3 gap-4">
+    <form method="post" class="rounded-2xl bg-[#181614] border border-white/10 p-4 space-y-2.5">
+      {% csrf_token %}<input type="hidden" name="action" value="add_service" />
+      <h2 class="text-sm font-bold">Add Service Charge</h2>
+      <input name="description" placeholder="Description (e.g. Laundry)" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-xs" />
+      <input name="amount" type="number" step="0.01" placeholder="Amount (₹)" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-xs" />
+      <button class="w-full py-2 rounded-xl bg-[#E85D2A] text-xs font-semibold">Add Charge</button>
+    </form>
+
+    <form method="post" class="rounded-2xl bg-[#181614] border border-white/10 p-4 space-y-2.5">
+      {% csrf_token %}<input type="hidden" name="action" value="transfer_order" />
+      <h2 class="text-sm font-bold">Transfer Restaurant Order</h2>
+      <select name="order_id" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-xs">
+        {% for o in unpaid_orders %}<option value="{{ o.id }}">Order #{{ o.id }} (Table {{ o.table.table_number }}) — ₹{{ o.total_amount }}</option>{% endfor %}
+      </select>
+      <button class="w-full py-2 rounded-xl bg-white/15 text-xs font-semibold">Transfer to Room</button>
+    </form>
+
+    <form method="post" class="rounded-2xl bg-[#181614] border border-white/10 p-4 space-y-2.5">
+      {% csrf_token %}<input type="hidden" name="action" value="add_payment" />
+      <h2 class="text-sm font-bold">Record Payment</h2>
+      <input name="amount" type="number" step="0.01" value="{{ folio.balance_due }}" required class="w-full bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-xs" />
+      <select name="method" class="w-full bg-[#121110] border border-white/10 rounded-xl px-3 py-2 text-xs">
+        <option value="CASH">Cash</option><option value="CARD">Card</option><option value="ESEWA">eSewa</option>
+      </select>
+      <button class="w-full py-2 rounded-xl bg-emerald-600 text-xs font-semibold">Record Payment</button>
+    </form>
+  </div>
+
+  <section class="rounded-2xl bg-[#181614] border border-white/10 p-5 space-y-2">
+    <h2 class="text-sm font-bold">Charges</h2>
+    {% for c in charges %}
+      <div class="flex justify-between text-xs border-b border-white/5 py-1.5"><span>[{{ c.charge_type }}] {{ c.description }}</span><span>₹{{ c.amount }}</span></div>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

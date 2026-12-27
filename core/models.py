@@ -180,3 +180,142 @@ class EmailOTP(models.Model):
             and self.attempts < 5
             and timezone.now() <= self.expires_at
         )
+
+
+# --- HOTEL MANAGEMENT & ROOM FOLIOS ---
+
+class RoomCategory(models.Model):
+    restaurant = models.ForeignKey(Restaurant, on_delete=models.CASCADE, related_name="room_categories")
+    name = models.CharField(max_length=80)
+    base_price = models.FloatField(default=2500.0)
+    max_guests = models.PositiveIntegerField(default=2)
+    description = models.TextField(blank=True, default="")
+
+    def __str__(self):
+        return f"{self.name} (₹{self.base_price})"
+
+
+class Room(models.Model):
+    STATUS_CHOICES = [
+        ("AVAILABLE", "Available"),
+        ("OCCUPIED", "Occupied"),
+        ("CLEANING", "Housekeeping / Cleaning"),
+        ("MAINTENANCE", "Maintenance"),
+    ]
+    restaurant = models.ForeignKey(Restaurant, on_delete=models.CASCADE, related_name="rooms")
+    category = models.ForeignKey(RoomCategory, on_delete=models.CASCADE, related_name="rooms")
+    room_number = models.CharField(max_length=20)
+    floor = models.CharField(max_length=20, blank=True, default="1")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="AVAILABLE")
+
+    class Meta:
+        unique_together = ("restaurant", "room_number")
+
+    def __str__(self):
+        return f"Room {self.room_number} ({self.category.name})"
+
+
+class RoomBooking(models.Model):
+    STATUS_CHOICES = [
+        ("RESERVED", "Reserved"),
+        ("CHECKED_IN", "Checked In"),
+        ("CHECKED_OUT", "Checked Out"),
+        ("CANCELLED", "Cancelled"),
+    ]
+    restaurant = models.ForeignKey(Restaurant, on_delete=models.CASCADE, related_name="room_bookings")
+    room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="bookings")
+    guest_name = models.CharField(max_length=120)
+    guest_email = models.EmailField(blank=True, default="")
+    guest_phone = models.CharField(max_length=30, blank=True, default="")
+    check_in_date = models.DateField()
+    check_out_date = models.DateField()
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="RESERVED")
+    is_walkin = models.BooleanField(default=False)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return f"Booking #{self.id} - Room {self.room.room_number} ({self.guest_name})"
+
+
+class RoomFolio(models.Model):
+    booking = models.OneToOneField(RoomBooking, on_delete=models.CASCADE, related_name="folio")
+    room_charges = models.FloatField(default=0.0)
+    service_charges = models.FloatField(default=0.0)
+    restaurant_charges = models.FloatField(default=0.0)
+    tax_amount = models.FloatField(default=0.0)
+    paid_amount = models.FloatField(default=0.0)
+    status = models.CharField(max_length=20, default="OPEN")  # OPEN, SETTLED
+    created_at = models.DateTimeField(default=timezone.now)
+
+    @property
+    def total_amount(self):
+        return round(self.room_charges + self.service_charges + self.restaurant_charges + self.tax_amount, 2)
+
+    @property
+    def balance_due(self):
+        return round(max(0.0, self.total_amount - self.paid_amount), 2)
+
+
+class FolioCharge(models.Model):
+    folio = models.ForeignKey(RoomFolio, on_delete=models.CASCADE, related_name="charges")
+    charge_type = models.CharField(max_length=20, default="ROOM")  # ROOM, RESTAURANT, SERVICE
+    description = models.CharField(max_length=200)
+    amount = models.FloatField()
+    order = models.ForeignKey(Order, on_delete=models.SET_NULL, null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+
+class FolioPayment(models.Model):
+    folio = models.ForeignKey(RoomFolio, on_delete=models.CASCADE, related_name="payments")
+    amount = models.FloatField()
+    method = models.CharField(max_length=20, default="CASH")
+    reference = models.CharField(max_length=100, blank=True, default="")
+    created_at = models.DateTimeField(default=timezone.now)
+
+
+# --- INVENTORY & PURCHASING ---
+
+class Supplier(models.Model):
+    restaurant = models.ForeignKey(Restaurant, on_delete=models.CASCADE, related_name="suppliers")
+    name = models.CharField(max_length=120)
+    phone = models.CharField(max_length=30, blank=True, default="")
+    email = models.EmailField(blank=True, default="")
+
+    def __str__(self):
+        return self.name
+
+
+class Ingredient(models.Model):
+    restaurant = models.ForeignKey(Restaurant, on_delete=models.CASCADE, related_name="ingredients")
+    name = models.CharField(max_length=120)
+    unit = models.CharField(max_length=20, default="kg")
+    stock_qty = models.FloatField(default=0.0)
+    reorder_level = models.FloatField(default=5.0)
+    cost_per_unit = models.FloatField(default=0.0)
+
+    def __str__(self):
+        return f"{self.name} ({self.stock_qty} {self.unit})"
+
+
+class RecipeItem(models.Model):
+    menu_item = models.ForeignKey(MenuItem, on_delete=models.CASCADE, related_name="recipe_items")
+    ingredient = models.ForeignKey(Ingredient, on_delete=models.CASCADE, related_name="used_in")
+    quantity_required = models.FloatField(default=0.1)
+
+
+class PurchaseOrder(models.Model):
+    restaurant = models.ForeignKey(Restaurant, on_delete=models.CASCADE, related_name="purchase_orders")
+    supplier = models.ForeignKey(Supplier, on_delete=models.SET_NULL, null=True, blank=True)
+    ingredient = models.ForeignKey(Ingredient, on_delete=models.CASCADE, related_name="purchases")
+    quantity = models.FloatField()
+    total_cost = models.FloatField(default=0.0)
+    status = models.CharField(max_length=20, default="RECEIVED")  # ORDERED, RECEIVED
+    created_at = models.DateTimeField(default=timezone.now)
+
+
+class StockMovement(models.Model):
+    ingredient = models.ForeignKey(Ingredient, on_delete=models.CASCADE, related_name="movements")
+    change_qty = models.FloatField()
+    reason = models.CharField(max_length=30, default="ADJUSTMENT")  # PURCHASE, ORDER_CONSUMPTION, WASTAGE, ADJUSTMENT
+    note = models.CharField(max_length=200, blank=True, default="")
+    created_at = models.DateTimeField(default=timezone.now)
